@@ -21,6 +21,10 @@ input[type=text]{font-size:15px;padding:7px 9px;border-radius:8px;border:1px sol
 button{font-size:14px;padding:8px 12px;border-radius:9px;border:1px solid #444;background:#26272e;color:#eee;cursor:pointer}
 button.sel{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
 #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px;touch-action:none}
+.cell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.solobtn{height:36px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;white-space:nowrap}
+.solobtn.active{background:#facc15;border-color:#facc15;color:#111}
+.solobtn:disabled{opacity:.4}
 @media (min-width:760px){#grid{grid-template-columns:repeat(6,1fr)}}
 /* 横画面: 6列×2行を1画面に収める（スクロールなしで12個全部見える） */
 @media (orientation:landscape) and (max-height:560px){
@@ -31,7 +35,9 @@ button.sel{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
   .bar{height:42px;padding:4px 12px}
   .bar .chrange{font-size:18px}
   #grid{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(2,1fr);gap:8px;padding:8px 12px;height:calc(100dvh - 112px)}
-  .deck{aspect-ratio:auto;height:100%;min-height:0}
+  .cell{height:100%}
+  .deck{aspect-ratio:auto;flex:1;min-height:0}
+  .solobtn{height:32px}
   .deck .chno{font-size:18px}
   #editpanel{margin:8px 12px 0;padding:8px 12px}
   #editpanel input[type=text]{font-size:18px;padding:8px}
@@ -116,6 +122,7 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
 <p class="note">
 パンはありません。大きなONボタンと、12本のフェーダー（CH61-72）の画面です。フェーダーは縦にドラッグして動かします（触った位置に飛ばず、動かした分だけ変わります）。ダブルタップで0dB位置にジャンプします。「フェーダーロック」で全フェーダーを固定でき、ロック中はドラッグもダブルタップも効きません。初期表示は0dBで、動かすまでは送信されません（フェーダー版は index-fader-v1.html に保存してあります）。<br>
 対象はCH61〜72のチャンネル自体のON/OFFです（MIXER:Current/InCh/Fader/On、X=61〜72）。Mixへの送りON/OFFではありません。他のchは選べません。<br>
+各ボタンの下の「単独ON」を押すと、そのchだけONで他は全部OFFになります。もう一度押す（「戻す」）と、単独ONにする前の状態に戻ります。別のchの「単独ON」を押すと単独の対象が切り替わり、戻す先は最初の状態のままです。手動でON/OFFすると単独ONは解除されます。<br>
 画面をスライド（なぞる）と複数選択できます。最初に触ったボタンで決まる状態（点灯させる／消す）を、なぞったボタン全部に適用します。<br>
 名前は「名前編集」から日本語で入力できます（最大8文字、変換確定後に「この名前を送信」を押す方式なので変換途中で送られることはありません）。カラーも一緒に送れます。<br>
 DM7のOSCは送るのみで本体の現在値は読み戻せないため、ON表示はこのアプリで押した状態の保持です。日本語名が実機で8文字として扱われるかは未確認なので、最初は1chだけで試してDM7の画面で確認してください。
@@ -196,6 +203,42 @@ function endDrag(){
 window.addEventListener("pointerup",endDrag);
 window.addEventListener("pointercancel",endDrag);
 
+// ---- 単独ON: そのボタンだけON、もう一度押すと押す前の状態に戻る ----
+let soloIdx=null, soloSaved=null;
+try{ const s=JSON.parse(localStorage.getItem("dm7solo")||"null");
+  if(s&&Array.isArray(s.saved)){ soloIdx=s.idx; soloSaved=s.saved; } }catch(e){}
+function saveSolo(){
+  try{
+    if(soloIdx==null) localStorage.removeItem("dm7solo");
+    else localStorage.setItem("dm7solo",JSON.stringify({idx:soloIdx,saved:soloSaved}));
+  }catch(e){}
+}
+function applyOnPattern(values){
+  values.forEach((v,idx)=>{
+    chs[idx].on=v;
+    send("MIXER:Current/InCh/Fader/On",chNum(idx),null,"i",v);
+  });
+  save(); render();
+}
+function pressSolo(idx){
+  if(editMode) return;
+  if(soloIdx===idx){
+    // もう一度押したら、単独ONにする前の状態に戻す
+    const back=soloSaved;
+    soloIdx=null; soloSaved=null; saveSolo();
+    applyOnPattern(back);
+  }else{
+    if(soloIdx==null) soloSaved=chs.slice(0,NCH-1).map(c=>c.on??1);
+    soloIdx=idx; saveSolo();
+    applyOnPattern(chs.slice(0,NCH-1).map((_,i)=>i===idx?1:0));
+  }
+}
+function clearSolo(){
+  if(soloIdx==null) return;
+  soloIdx=null; soloSaved=null; saveSolo();
+  document.querySelectorAll(".solobtn").forEach(b=>{b.classList.remove("active");b.textContent="単独ON";});
+}
+
 function render(){
   const grid=document.getElementById("grid"); grid.innerHTML="";
   for(let idx=0;idx<NCH-1;idx++){ const c=chs[idx], on=curOn(c); // ONボタンはCH61-71のみ（72はボタン無し）
@@ -208,12 +251,23 @@ function render(){
     btn.addEventListener("pointerdown",e=>{
       e.preventDefault();
       if(editMode){ sel=idx; render(); return; }
+      clearSolo();
       dragging=true;
       dragValue=(c.on??1)?0:1;
       dragVisited=new Set();
       applyDrag(idx,btn);
     });
-    grid.appendChild(btn);
+    const cell=document.createElement("div");
+    cell.className="cell";
+    const solo=document.createElement("button");
+    solo.className="solobtn"+(soloIdx===idx?" active":"");
+    solo.textContent=soloIdx===idx?"戻す":"単独ON";
+    solo.disabled=editMode;
+    solo.addEventListener("pointerdown",e=>e.preventDefault());
+    solo.addEventListener("click",()=>pressSolo(idx));
+    cell.appendChild(btn);
+    cell.appendChild(solo);
+    grid.appendChild(cell);
   }
   renderEdit();
   renderFaders();
