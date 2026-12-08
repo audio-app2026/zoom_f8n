@@ -69,6 +69,8 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
 #lockToggle.locked{background:#dc2626;border-color:#dc2626;color:#fff}
 #fadersWrap.locked .ftrack{opacity:.5}
 #fadersWrap.locked .fthumb{background:#9ca3af}
+#fadersWrap.closed #faders{display:none}
+#faderToggle{font-weight:800;white-space:nowrap}
 #faders{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
 .fstrip{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .fstrip .fnum{font-size:13px;font-weight:800}
@@ -117,7 +119,7 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
 <div id="grid"></div>
 
 <div id="fadersWrap">
-  <div class="fhead"><h2>フェーダー CH61-72</h2><button id="lockToggle">フェーダーロック</button></div>
+  <div class="fhead"><h2>フェーダー CH61-72</h2><button id="lockToggle">フェーダーロック</button><button id="faderToggle">たたむ</button></div>
   <div id="faders"></div>
 </div>
 
@@ -373,7 +375,19 @@ function faderSend(idx){
   if(now-st.last>=40) go();
   else if(!st.timer) st.timer=setTimeout(go,40-(now-st.last));
 }
+let fadersOpen=true;
+try{ fadersOpen=localStorage.getItem("dm7fadersOpen")!=="0"; }catch(e){}
+function paintFaderToggle(){
+  document.getElementById("fadersWrap").classList.toggle("closed",!fadersOpen);
+  document.getElementById("faderToggle").textContent=fadersOpen?"たたむ":"開く";
+}
+document.getElementById("faderToggle").addEventListener("click",()=>{
+  fadersOpen=!fadersOpen;
+  try{ localStorage.setItem("dm7fadersOpen",fadersOpen?"1":"0"); }catch(e){}
+  paintFaderToggle();
+});
 function renderFaders(){
+  paintFaderToggle();
   paintLock();
   const wrap=document.getElementById("faders"); wrap.innerHTML="";
   for(let idx=0;idx<NCH;idx++){ const c=chs[idx];
