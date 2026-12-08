@@ -18,6 +18,8 @@ input[type=text]{font-size:15px;padding:7px 9px;border-radius:8px;border:1px sol
 .bar .lbl{font-size:12px;color:#aaa;white-space:nowrap;flex:none}
 .bar .chrange{font-size:21px;font-weight:900;white-space:nowrap}
 #editToggle{width:104px;flex:0 0 104px;padding:8px 0;text-align:center;white-space:nowrap}
+#soloModeToggle{width:104px;flex:0 0 104px;padding:8px 0;text-align:center;white-space:nowrap;font-weight:800}
+#soloModeToggle.multi{background:#facc15;border-color:#facc15;color:#111}
 button{font-size:14px;padding:8px 12px;border-radius:9px;border:1px solid #444;background:#26272e;color:#eee;cursor:pointer}
 button.sel{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
 #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px;touch-action:none}
@@ -77,6 +79,8 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
 .fthumb{position:absolute;left:2px;right:2px;height:16px;margin-bottom:-8px;border-radius:5px;background:#e5e7eb;border:1px solid #9ca3af}
 .fstrip.off .fthumb{background:#6b7280}
 .fstrip.off .ffill{background:rgba(107,114,128,.3)}
+.fstrip.selected .ftrack{border-color:#facc15;box-shadow:0 0 0 2px #facc15}
+.fstrip.selected .fnum{color:#facc15}
 .fstrip .fdb{font-size:10px;color:#9f9;white-space:nowrap}
 @media (orientation:landscape) and (max-height:560px){.ftrack{height:180px;width:36px}}
 #log{margin:0 12px 16px;background:#0b0c0e;border:1px solid #2c2d33;border-radius:10px;padding:10px;font-size:11px;color:#9f9;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow:auto}
@@ -94,7 +98,8 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
   <div class="mixlabel">チャンネル ON/OFF</div>
   <div class="bar">
     <span class="chrange">CH 61-72</span>
-    <button id="editToggle" style="margin-left:auto">名前編集</button>
+    <button id="soloModeToggle" style="margin-left:auto">複数選択</button>
+    <button id="editToggle">名前編集</button>
   </div>
 </div>
 
@@ -121,10 +126,10 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
 
 <p class="note">
 パンはありません。大きなONボタンと、12本のフェーダー（CH61-72）の画面です。フェーダーは縦にドラッグして動かします（触った位置に飛ばず、動かした分だけ変わります）。ダブルタップで0dB位置にジャンプします。「フェーダーロック」で全フェーダーを固定でき、ロック中はドラッグもダブルタップも効きません。初期表示は0dBで、動かすまでは送信されません（フェーダー版は index-fader-v1.html に保存してあります）。<br>
-対象はCH61〜72のチャンネル自体のON/OFFです（MIXER:Current/InCh/Fader/On、X=61〜72）。Mixへの送りON/OFFではありません。他のchは選べません。<br>
-各ボタンの下の「単独ON」は複数選択できます。選んだchだけONで、選んでいないchは全部OFFになります。選択を全部解除すると、単独ONにする前の状態に戻ります。手動でON/OFFすると単独ONの選択は解除されます。<br>
+ONボタンの対象はCH61〜71のチャンネル自体のON/OFFです（MIXER:Current/InCh/Fader/On、X=61〜71）。CH72はフェーダーのみで、ONボタンはありません。Mixへの送りON/OFFではありません。他のchは選べません。<br>
+各ボタンの下の「単独ON」は、上部の切替ボタンで「複数選択」と「単独選択」（1つだけ選択、別のchを押すと対象が移る）を切り替えられます。選んだchだけONで、選んでいないchは全部OFFになります。選択を全部解除すると、単独ONにする前の状態に戻ります。手動でON/OFFすると単独ONの選択は解除されます。<br>
 画面をスライド（なぞる）と複数選択できます。最初に触ったボタンで決まる状態（点灯させる／消す）を、なぞったボタン全部に適用します。<br>
-名前は「名前編集」から日本語で入力できます（最大8文字、変換確定後に「この名前を送信」を押す方式なので変換途中で送られることはありません）。カラーも一緒に送れます。<br>
+名前は「名前編集」から日本語で入力できます（最大8文字、変換確定後に「この名前を送信」を押す方式なので変換途中で送られることはありません）。カラーも一緒に送れます。CH72はONボタンが無いので、名前編集中はフェーダーの上の番号（72）をタップして選べます。<br>
 DM7のOSCは送るのみで本体の現在値は読み戻せないため、ON表示はこのアプリで押した状態の保持です。日本語名が実機で8文字として扱われるかは未確認なので、最初は1chだけで試してDM7の画面で確認してください。
 </p>
 
@@ -161,7 +166,16 @@ function send(param,x,y,type,value){
 }
 function setRelay(ok){const el=document.getElementById("relay");
   el.className="badge "+(ok?"ok":"ng"); el.textContent=ok?"中継OK（DM7からの応答は仕様上ありません）":"中継なし＝プレビュー表示のみ";}
-fetch("/health").then(r=>r.json()).then(j=>setRelay(!!j.ok)).catch(()=>setRelay(false));
+const ipEl=document.getElementById("dm7ip");
+let savedIp=null;
+try{ savedIp=localStorage.getItem("dm7ipaddr"); }catch(e){}
+if(savedIp) ipEl.value=savedIp;
+ipEl.addEventListener("change",()=>{ try{ localStorage.setItem("dm7ipaddr",ipEl.value.trim()); }catch(e){} });
+fetch("/health").then(r=>r.json()).then(j=>{
+  setRelay(!!j.ok);
+  // 手入力した保存値がなければ、中継の起動時に指定したIPをそのまま使う
+  if(!savedIp && j.dm7) ipEl.value=j.dm7.split(":")[0];
+}).catch(()=>setRelay(false));
 
 function fitNames(){
   // 名前は1行固定。ボタン幅に収まらない分だけ、32pxから自動で小さくする
@@ -198,13 +212,29 @@ window.addEventListener("pointermove",e=>{
 function endDrag(){
   if(!dragging) return;
   dragging=false;
-  save(); render();
+  save(); renderFaders();
 }
 window.addEventListener("pointerup",endDrag);
 window.addEventListener("pointercancel",endDrag);
 
 // ---- 単独ON: 選んだボタンだけON（複数選択可）、全部解除すると押す前の状態に戻る ----
 let soloSet=[], soloSaved=null;
+let soloMulti=false; // デフォルトは単独選択。ボタンで複数選択に切替（起動時は常に単独選択に戻る）
+function paintSoloMode(){
+  const btn=document.getElementById("soloModeToggle");
+  btn.textContent=soloMulti?"複数選択":"単独選択";
+  btn.className=soloMulti?"multi":"";
+}
+document.getElementById("soloModeToggle").addEventListener("click",()=>{
+  soloMulti=!soloMulti;
+  try{ localStorage.setItem("dm7soloMulti",soloMulti?"1":"0"); }catch(e){}
+  paintSoloMode();
+  if(!soloMulti && soloSet.length>1){
+    // 単独に切り替えたら、選択は最初の1つだけ残す
+    soloSet=[soloSet[0]]; saveSolo();
+    applyOnPattern(chs.slice(0,NCH-1).map((_,i)=>soloSet.includes(i)?1:0));
+  }
+});
 try{ const s=JSON.parse(localStorage.getItem("dm7solo")||"null");
   if(s&&Array.isArray(s.saved)){
     soloSaved=s.saved;
@@ -216,11 +246,25 @@ function saveSolo(){
     else localStorage.setItem("dm7solo",JSON.stringify({set:soloSet,saved:soloSaved}));
   }catch(e){}
 }
+let patternTimer=null, patternSeq=0;
 function applyOnPattern(values){
-  values.forEach((v,idx)=>{
-    chs[idx].on=v;
-    send("MIXER:Current/InCh/Fader/On",chNum(idx),null,"i",v);
+  // 単独ONは全件を個別送信せず、1回の送信にまとめて送る（同時送信の取りこぼし対策）
+  values.forEach((v,idx)=>{ chs[idx].on=v; });
+  const messages=values.map((v,idx)=>({param:"MIXER:Current/InCh/Fader/On",x:chNum(idx),type:"i",value:v}));
+  const sendAll=async()=>{
+    try{
+      const r=await fetch("/send",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({dm7_ip:document.getElementById("dm7ip").value.trim(),messages})});
+      const j=await r.json(); setRelay(j.ok); return j.ok;
+    }catch(e){ setRelay(false); return false; }
+  };
+  sendAll().then(ok=>{
+    values.forEach((v,idx)=>log((ok?"→ ":"送信失敗: ")+"/yosc:req/set/MIXER:Current/InCh/Fader/On/"+chNum(idx)+" "+v));
   });
+  patternSeq++;
+  clearTimeout(patternTimer);
+  const seq=patternSeq;
+  patternTimer=setTimeout(()=>{ if(seq===patternSeq) sendAll(); },350);
   save(); render();
 }
 function pressSolo(idx){
@@ -236,18 +280,21 @@ function pressSolo(idx){
     }
   }else{
     if(soloSet.length===0) soloSaved=chs.slice(0,NCH-1).map(c=>c.on??1);
-    soloSet.push(idx);
+    if(soloMulti) soloSet.push(idx);
+    else soloSet=[idx]; // 単独モード: 他の選択は外れる
   }
   saveSolo();
   applyOnPattern(chs.slice(0,NCH-1).map((_,i)=>soloSet.includes(i)?1:0));
 }
 function clearSolo(){
+  patternSeq++; clearTimeout(patternTimer);
   if(soloSet.length===0) return;
   soloSet=[]; soloSaved=null; saveSolo();
   document.querySelectorAll(".solobtn").forEach(b=>b.classList.remove("active"));
 }
 
 function render(){
+  paintSoloMode();
   const grid=document.getElementById("grid"); grid.innerHTML="";
   for(let idx=0;idx<NCH-1;idx++){ const c=chs[idx], on=curOn(c); // ONボタンはCH61-71のみ（72はボタン無し）
     const btn=document.createElement("button");
@@ -296,27 +343,62 @@ document.getElementById("lockToggle").addEventListener("click",()=>{
   try{ localStorage.setItem("dm7faderLock",faderLocked?"1":"0"); }catch(e){}
   paintLock();
 });
+const FNUM=FADER.map(p=>p[1]==="-\u221e"?-70:parseFloat(p[1]));
+function faderValue(c){
+  const f=Math.max(0,Math.min(FADER.length-1,c.fpos));
+  const i=Math.min(FADER.length-2,Math.floor(f)), fr=f-i;
+  return Math.round(FADER[i][0]+(FADER[i+1][0]-FADER[i][0])*fr);
+}
+function faderDb(c){
+  const f=Math.max(0,Math.min(FADER.length-1,c.fpos));
+  if(f<=0.01) return "-\u221e";
+  const i=Math.min(FADER.length-2,Math.floor(f)), fr=f-i;
+  const v=FNUM[i]+(FNUM[i+1]-FNUM[i])*fr;
+  return (v>0?"+":"")+v.toFixed(1);
+}
+function sendNow(param,x,y2,type,value){
+  const addr="/yosc:req/set/"+param+"/"+x+(y2!=null?"/"+y2:"")+" "+value;
+  const msg={param,x,type,value}; if(y2!=null) msg.y=y2;
+  fetch("/send",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({dm7_ip:document.getElementById("dm7ip").value.trim(),messages:[msg]})})
+    .then(r=>r.json()).then(j=>{ log((j.ok?"→ ":"送信失敗: ")+addr); setRelay(j.ok); })
+    .catch(()=>{ log("（プレビュー）"+addr); setRelay(false); });
+}
+const fthrottle={};
+function faderSend(idx){
+  const st=fthrottle[idx]||(fthrottle[idx]={last:0,timer:null});
+  const go=()=>{ st.last=Date.now(); st.timer=null;
+    sendNow("MIXER:Current/InCh/Fader/Level",chNum(idx),null,"i",faderValue(chs[idx])); };
+  const now=Date.now();
+  if(now-st.last>=40) go();
+  else if(!st.timer) st.timer=setTimeout(go,40-(now-st.last));
+}
 function renderFaders(){
   paintLock();
   const wrap=document.getElementById("faders"); wrap.innerHTML="";
   for(let idx=0;idx<NCH;idx++){ const c=chs[idx];
     if(c.fader==null) c.fader=32;
+    if(c.fpos==null) c.fpos=c.fader;
     const strip=document.createElement("div");
-    strip.className="fstrip"+((c.on??1)?"":" off");
+    strip.className="fstrip"+((c.on??1)?"":" off")+((editMode&&idx===sel)?" selected":"");
     strip.innerHTML=`<span class="fnum">${chNum(idx)}</span>
       <span class="fname">${c.name}</span>
       <div class="ftrack"><div class="ffill"></div><div class="fthumb"></div></div>
       <span class="fdb"></span>`;
+    // 名前編集中はフェーダーの番号・名前をタップしてそのchを選べる（ONボタンの無いCH72用）
+    const pick=()=>{ if(editMode){ sel=idx; render(); } };
+    strip.querySelector(".fnum").addEventListener("click",pick);
+    strip.querySelector(".fname").addEventListener("click",pick);
     const track=strip.querySelector(".ftrack"), fill=strip.querySelector(".ffill"),
           thumb=strip.querySelector(".fthumb"), db=strip.querySelector(".fdb");
     function paint(){
-      const pct=c.fader/(FADER.length-1)*100;
+      const pct=c.fpos/(FADER.length-1)*100;
       fill.style.height=pct+"%";
       thumb.style.bottom=pct+"%";
-      db.textContent=FADER[c.fader][1]+" dB";
+      db.textContent=faderDb(c)+" dB";
     }
     paint();
-    let startY=0, startIdx=0, active=false, lastTap=0;
+    let startY=0, startPos=0, active=false, lastTap=0;
     track.addEventListener("pointerdown",e=>{
       e.preventDefault();
       if(faderLocked) return;
@@ -324,20 +406,20 @@ function renderFaders(){
       if(now-lastTap<350){
         // ダブルタップで0dB位置にジャンプ
         lastTap=0;
-        c.fader=32; paint(); save();
-        send("MIXER:Current/InCh/Fader/Level",chNum(idx),null,"i",FADER[32][0]);
+        c.fader=32; c.fpos=32; paint(); save();
+        faderSend(idx);
       }else{
         lastTap=now;
       }
-      active=true; startY=e.clientY; startIdx=c.fader;
+      active=true; startY=e.clientY; startPos=c.fpos;
       track.setPointerCapture(e.pointerId);
     });
     track.addEventListener("pointermove",e=>{
       if(!active) return;
-      const v=Math.max(0,Math.min(FADER.length-1, startIdx+Math.round((startY-e.clientY)/5)));
-      if(v!==c.fader){
-        c.fader=v; paint();
-        send("MIXER:Current/InCh/Fader/Level",chNum(idx),null,"i",FADER[v][0]);
+      const v=Math.max(0,Math.min(FADER.length-1, startPos+(startY-e.clientY)/4));
+      if(v!==c.fpos){
+        c.fpos=v; c.fader=Math.round(v); paint();
+        faderSend(idx);
       }
     });
     const end=()=>{ if(active){ active=false; save(); } };
