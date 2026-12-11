@@ -19,15 +19,21 @@ input[type=text]{font-size:15px;padding:7px 9px;border-radius:8px;border:1px sol
 .bar .chrange{font-size:21px;font-weight:900;white-space:nowrap}
 #editToggle{width:104px;flex:0 0 104px;padding:8px 0;text-align:center;white-space:nowrap}
 #soloModeToggle{width:104px;flex:0 0 104px;padding:8px 0;text-align:center;white-space:nowrap;font-weight:800}
+#rowbar{display:flex;gap:6px;align-items:center;padding:6px 12px;background:#141519;border-bottom:1px solid #26272e}
+#rowbar span{font-size:12px;color:#aaa;white-space:nowrap}
+#rowbar button{flex:1;padding:6px 0;font-weight:800;white-space:nowrap}
+#totalToggle{flex:0 0 92px;background:#1e3a5f;border-color:#2563eb}
+@media (max-width:430px){.bar .chrange{font-size:17px}#soloModeToggle,#editToggle{width:88px;flex-basis:88px}}
 #soloModeToggle.multi{background:#facc15;border-color:#facc15;color:#111}
 button{font-size:14px;padding:8px 12px;border-radius:9px;border:1px solid #444;background:#26272e;color:#eee;cursor:pointer}
 button.sel{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
-#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px;touch-action:none}
+#grid{display:flex;flex-direction:column;gap:10px;padding:12px;touch-action:none}
+.grow{display:grid;gap:10px}
 .cell{display:flex;flex-direction:column;gap:6px;min-width:0}
 .solobtn{height:44px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;white-space:nowrap}
 .solobtn.active{background:#facc15;border-color:#facc15;color:#111}
 .solobtn:disabled{opacity:.4}
-@media (min-width:760px){#grid{grid-template-columns:repeat(6,1fr)}}
+@media (min-width:760px){#grid{gap:12px}.grow{gap:12px}}
 /* 横画面: 6列×2行を1画面に収める（スクロールなしで12個全部見える） */
 @media (orientation:landscape) and (max-height:560px){
   header{padding:4px 12px;gap:6px}
@@ -36,7 +42,10 @@ button.sel{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
   .mixlabel{padding:4px 12px 0;font-size:16px}
   .bar{height:42px;padding:4px 12px}
   .bar .chrange{font-size:18px}
-  #grid{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:8px 12px;height:calc(100vh - 112px);height:calc(100dvh - 112px)}
+  #grid{gap:8px;padding:8px 12px;height:calc(100vh - 150px);height:calc(100dvh - 150px)}
+  .grow{flex:1;min-height:0;gap:8px}
+  #rowbar{padding:4px 12px}
+  #rowbar button{padding:4px 0;font-size:13px}
   .cell{height:100%;min-height:0;overflow:hidden}
   #grid .deck{aspect-ratio:auto;flex:1;min-height:0}
   .solobtn{height:38px}
@@ -103,6 +112,7 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
     <button id="soloModeToggle" style="margin-left:auto">複数選択</button>
     <button id="editToggle">名前編集</button>
   </div>
+  <div id="rowbar"><span>段の数</span><button data-row="0">1段目 4個</button><button data-row="1">2段目 4個</button><button data-row="2">3段目 4個</button><button id="totalToggle">総数 12個</button></div>
 </div>
 
 <div id="editpanel" style="display:none">
@@ -128,7 +138,7 @@ button.editon{background:#facc15;border-color:#facc15;color:#111;font-weight:800
 
 <p class="note">
 パンはありません。大きなONボタンと、12本のフェーダー（CH61-72）の画面です。フェーダーは縦にドラッグして動かします（触った位置に飛ばず、動かした分だけ変わります）。ダブルタップで0dB位置にジャンプします。「フェーダーロック」で全フェーダーを固定でき、ロック中はドラッグもダブルタップも効きません。初期表示は0dBで、動かすまでは送信されません（フェーダー版は index-fader-v1.html に保存してあります）。<br>
-ONボタンの対象はCH61〜71のチャンネル自体のON/OFFです（MIXER:Current/InCh/Fader/On、X=61〜71）。CH72はフェーダーのみで、ONボタンはありません。Mixへの送りON/OFFではありません。他のchは選べません。<br>
+ONボタンの対象はCH61〜72のチャンネル自体のON/OFFです（MIXER:Current/InCh/Fader/On、X=61〜72）。Mixへの送りON/OFFではありません。段の数は上部の「1段目／2段目／3段目」ボタンで段ごとに選べます（合計12個）。<br>
 各ボタンの下の「単独ON」は、上部の切替ボタンで「複数選択」と「単独選択」（1つだけ選択、別のchを押すと対象が移る）を切り替えられます。選んだchだけONで、選んでいないchは全部OFFになります。選択を全部解除すると、単独ONにする前の状態に戻ります。手動でON/OFFすると単独ONの選択は解除されます。<br>
 画面をスライド（なぞる）と複数選択できます。最初に触ったボタンで決まる状態（点灯させる／消す）を、なぞったボタン全部に適用します。<br>
 名前は「名前編集」から日本語で入力できます（最大8文字、変換確定後に「この名前を送信」を押す方式なので変換途中で送られることはありません）。カラーも一緒に送れます。CH72はONボタンが無いので、名前編集中はフェーダーの上の番号（72）をタップして選べます。<br>
@@ -179,10 +189,41 @@ fetch("/health").then(r=>r.json()).then(j=>{
   if(!savedIp && j.dm7) ipEl.value=j.dm7.split(":")[0];
 }).catch(()=>setRelay(false));
 
+let totalCh=12; // 表示する総数（CH61から総数分）。総数ボタンで12→11→…→6と切替
+try{ const t=parseInt(localStorage.getItem("dm7total"),10); if(t>=6&&t<=12) totalCh=t; }catch(e){}
+function distribute(total){
+  const base=Math.floor(total/3), rem=total%3;
+  return [base+(rem>0?1:0), base+(rem>1?1:0), base];
+}
+let rowCounts=distribute(totalCh); // 段ごとの数（合計=総数）。各段のボタンで切替、次の段で増減を調整
+try{ const rc=JSON.parse(localStorage.getItem("dm7rowCounts")||"null");
+  if(Array.isArray(rc)&&rc.length===3&&rc.every(v=>v>=1&&v<=6)&&rc.reduce((a,b)=>a+b,0)===totalCh) rowCounts=rc; }catch(e){}
+function paintRowBar(){
+  document.querySelectorAll("#rowbar button[data-row]").forEach((b,i)=>{ b.textContent=(i+1)+"段目 "+rowCounts[i]+"個"; });
+  document.getElementById("totalToggle").textContent="総数 "+totalCh+"個";
+}
+document.getElementById("totalToggle").addEventListener("click",()=>{
+  totalCh=totalCh<=6?12:totalCh-1;
+  rowCounts=distribute(totalCh);
+  try{ localStorage.setItem("dm7total",String(totalCh));
+       localStorage.setItem("dm7rowCounts",JSON.stringify(rowCounts)); }catch(e){}
+  render();
+});
+document.querySelectorAll("#rowbar button[data-row]").forEach(b=>{
+  b.addEventListener("click",()=>{
+    const r=+b.dataset.row, next=(r+1)%3;
+    const nv=rowCounts[r]>=6?3:rowCounts[r]+1;
+    const delta=nv-rowCounts[r];
+    if(rowCounts[next]-delta<1||rowCounts[next]-delta>6) return;
+    rowCounts[r]=nv; rowCounts[next]-=delta;
+    try{ localStorage.setItem("dm7rowCounts",JSON.stringify(rowCounts)); }catch(e){}
+    render();
+  });
+});
 function fitNames(){
   // 名前は1行固定。ボタン幅に収まらない分だけ、32pxから自動で小さくする
   document.querySelectorAll(".deck .nm").forEach(el=>{
-    let size=(window.innerWidth>window.innerHeight)?34:32;
+    let size=(window.innerWidth>=760)?48:((window.innerWidth>window.innerHeight)?26:32); // iPad等の大画面では名前を大きく
     el.style.fontSize=size+"px";
     const maxW=el.parentElement.clientWidth-12;
     while(el.scrollWidth>maxW && size>10){
@@ -234,7 +275,7 @@ document.getElementById("soloModeToggle").addEventListener("click",()=>{
   if(!soloMulti && soloSet.length>1){
     // 単独に切り替えたら、選択は最初の1つだけ残す
     soloSet=[soloSet[0]]; saveSolo();
-    applyOnPattern(chs.slice(0,NCH-1).map((_,i)=>soloSet.includes(i)?1:0));
+    applyOnPattern(chs.slice(0,totalCh).map((_,i)=>soloSet.includes(i)?1:0));
   }
 });
 try{ const s=JSON.parse(localStorage.getItem("dm7solo")||"null");
@@ -277,16 +318,16 @@ function pressSolo(idx){
       // 全部解除したら、単独ONにする前の状態に戻す
       const back=soloSaved;
       soloSaved=null; saveSolo();
-      applyOnPattern(back);
+      applyOnPattern(back.slice(0,totalCh));
       return;
     }
   }else{
-    if(soloSet.length===0) soloSaved=chs.slice(0,NCH-1).map(c=>c.on??1);
+    if(soloSet.length===0) soloSaved=chs.slice(0,totalCh).map(c=>c.on??1);
     if(soloMulti) soloSet.push(idx);
     else soloSet=[idx]; // 単独モード: 他の選択は外れる
   }
   saveSolo();
-  applyOnPattern(chs.slice(0,NCH-1).map((_,i)=>soloSet.includes(i)?1:0));
+  applyOnPattern(chs.slice(0,totalCh).map((_,i)=>soloSet.includes(i)?1:0));
 }
 function clearSolo(){
   patternSeq++; clearTimeout(patternTimer);
@@ -297,34 +338,42 @@ function clearSolo(){
 
 function render(){
   paintSoloMode();
+  paintRowBar();
   const grid=document.getElementById("grid"); grid.innerHTML="";
-  for(let idx=0;idx<NCH-1;idx++){ const c=chs[idx], on=curOn(c); // ONボタンはCH61-71のみ（72はボタン無し）
+  let idx=0;
+  for(const cnt of rowCounts){
+    const grow=document.createElement("div");
+    grow.className="grow";
+    grow.style.gridTemplateColumns="repeat("+cnt+",1fr)";
+    grid.appendChild(grow);
+    for(let k=0;k<cnt;k++,idx++){ const myIdx=idx; const c=chs[idx], on=curOn(c); // ONボタンはCH61-72の12個
     const btn=document.createElement("button");
-    btn.className="deck "+(on?"on":"off")+((editMode&&idx===sel)?" selected":"");
-    btn.dataset.idx=idx;
+    btn.className="deck "+(on?"on":"off")+((editMode&&myIdx===sel)?" selected":"");
+    btn.dataset.idx=myIdx;
     btn.innerHTML=`<span class="colorbar" style="background:${COLORS[c.color]||"#444"}"></span>
       <span class="chno">${chNum(idx)}</span>
       <span class="nm">${c.name}</span>`;
     btn.addEventListener("pointerdown",e=>{
       e.preventDefault();
-      if(editMode){ sel=idx; render(); return; }
+      if(editMode){ sel=myIdx; render(); return; }
       clearSolo();
       dragging=true;
       dragValue=(c.on??1)?0:1;
       dragVisited=new Set();
-      applyDrag(idx,btn);
+      applyDrag(myIdx,btn);
     });
     const cell=document.createElement("div");
     cell.className="cell";
     const solo=document.createElement("button");
-    solo.className="solobtn"+(soloSet.includes(idx)?" active":"");
+    solo.className="solobtn"+(soloSet.includes(myIdx)?" active":"");
     solo.textContent="単独ON";
     solo.disabled=editMode;
     solo.addEventListener("pointerdown",e=>e.preventDefault());
-    solo.addEventListener("click",()=>pressSolo(idx));
+    solo.addEventListener("click",()=>pressSolo(myIdx));
     cell.appendChild(btn);
     cell.appendChild(solo);
-    grid.appendChild(cell);
+    grow.appendChild(cell);
+    }
   }
   renderEdit();
   renderFaders();
