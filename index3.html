@@ -46,6 +46,13 @@
            where they were — only the bottom border sits lower,
            closer to the list. */
         --next-card-extra: 12px;
+        /* Every countdown display — the remaining time before the
+           final 10 seconds, the final 10…1 numbers, and "CUE" —
+           sits this much lower than its centred/laid-out position.
+           Applied as a relative offset, so the clock, the NEXT
+           header, the frame, and the list do not move; the extra
+           bottom space inside the frame absorbs the shift. */
+        --countdown-shift-y: 6px;
       }
       /* iPhone landscape: the clock/countdown column is about half
          the width, so the big digits are sized to that column and
@@ -221,6 +228,8 @@
          then shifts it so its seconds ones digit sits in the
          same vertical column as the current time's. */
       .remaining {
+        position: relative;
+        top: var(--countdown-shift-y);
         margin-top: 0.5rem;
         display: block;
         white-space: nowrap;
@@ -267,9 +276,16 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        overflow: hidden;
+        /* Visible, not hidden: the fitted glyphs fill the wrap,
+           so clipping here would cut their bottoms off once the
+           countdown shift below moves them down into the frame's
+           extra bottom space. The card itself still clips at its
+           border. */
+        overflow: visible;
       }
       .fitted-text {
+        position: relative;
+        top: var(--countdown-shift-y);
         white-space: nowrap;
         text-align: center;
         color: #fff;
