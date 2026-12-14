@@ -199,13 +199,8 @@
       }
       .remaining.amber { color: var(--amber); }
       .remaining.pulse { color: #fff; }
-      .next-empty {
-        margin: 0;
-        text-align: center;
-        color: var(--dim);
-      }
-      /* Before any countdown has started, the frame shows only
-         the title, centred both vertically and horizontally. */
+      /* Outside a countdown, the frame shows only the title,
+         centred both vertically and horizontally. */
       .next-card.idle {
         align-items: center;
       }
@@ -306,9 +301,10 @@
          actually displaced (swiping, open, or deleting). Keeping
          it hidden under a closed row means scrolling the list can
          never reveal a flash of red through a compositing lag or
-         a sub-pixel gap between rows. The button itself stays
-         focusable with transparent text until then, so keyboard
-         focus can still slide the row open. */
+         a sub-pixel gap between rows. The button is likewise
+         hidden and out of the tab order while the row is closed,
+         and only becomes operable once the row is displaced
+         (keyboard: ArrowLeft on the row's time pill opens it). */
       .delete-bg {
         position: absolute;
         inset: 0;
@@ -324,6 +320,7 @@
         font-size: 1.125rem;
         font-weight: 600;
         color: transparent;
+        visibility: hidden;
       }
       .row-content {
         position: relative;
@@ -1197,10 +1194,8 @@
             "next|" + ctx.nextCue.id + "|" + ctx.nextCue.label + "|" +
             ctx.nextCue.timeText + "|" + ctx.nextRemainingSec + "|" +
             dateBadge(ctx.nextCue, ctx.todayKey);
-        } else if (ctx.timedCues.length > 0) {
-          sig = "passed";
         } else {
-          sig = "empty";
+          sig = "idle";
         }
         if (sig === nextCardSig) return;
         nextCardSig = sig;
@@ -1261,15 +1256,12 @@
             remainingText(ctx.nextRemainingSec) + '">' +
             remainingText(ctx.nextRemainingSec) +
             "</span>";
-        } else if (ctx.timedCues.length > 0) {
-          html =
-            '<p class="next-empty">残りの項目はありません（すべて過ぎています）</p>';
         } else {
-          // Countdown not started yet (no timed item registered):
-          // the title alone, centred in the frame.
+          // Outside a countdown (no next item counting down):
+          // "CUEタイマー" alone, centred in the frame.
           cardClass = "next-card normal idle";
           html =
-            '<p class="next-idle-title" data-idle-title>カウントダウンCUEタイマー</p>';
+            '<p class="next-idle-title" data-idle-title>CUEタイマー</p>';
         }
         nextCardWrapEl.innerHTML =
           '<div class="' + cardClass + '">' + html + "</div>";
@@ -1337,6 +1329,9 @@
           "aria-label",
           cue.label ? "「" + cue.label + "」を削除" : "空欄項目を削除"
         );
+        // Hidden until the row is swiped/opened (see setDeleteVisible).
+        deleteBtn.tabIndex = -1;
+        deleteBtn.setAttribute("aria-hidden", "true");
         row.appendChild(deleteBtn);
 
         var content = document.createElement("div");
@@ -1388,7 +1383,15 @@
         var deleteHideTimer = null;
         function setDeleteVisible(visible) {
           bg.style.visibility = visible ? "visible" : "hidden";
+          deleteBtn.style.visibility = visible ? "visible" : "hidden";
           deleteBtn.style.color = visible ? "#fff" : "transparent";
+          deleteBtn.tabIndex = visible ? 0 : -1;
+          if (visible) {
+            deleteBtn.removeAttribute("aria-hidden");
+          } else {
+            if (document.activeElement === deleteBtn) deleteBtn.blur();
+            deleteBtn.setAttribute("aria-hidden", "true");
+          }
         }
         function applyOffset(value, durationMs) {
           offset = value;
@@ -1453,10 +1456,20 @@
         deleteBtn.addEventListener("mousedown", function (e) {
           e.preventDefault();
         });
-        // The 削除 button stays reachable by keyboard: focusing it
-        // slides the row open so it becomes visible.
-        deleteBtn.addEventListener("focus", function () {
+        // Keyboard path to the swipe action: ArrowLeft on the
+        // time pill slides the row open and moves focus to 削除;
+        // ArrowRight/Escape there closes it again.
+        timeBtn.addEventListener("keydown", function (event) {
+          if (event.key !== "ArrowLeft") return;
+          event.preventDefault();
           setOpenCue(cue.id, true);
+          deleteBtn.focus();
+        });
+        deleteBtn.addEventListener("keydown", function (event) {
+          if (event.key !== "ArrowRight" && event.key !== "Escape") return;
+          event.preventDefault();
+          timeBtn.focus();
+          setOpenCue(cue.id, false);
         });
         deleteBtn.addEventListener("click", function () {
           requestDelete(0);
