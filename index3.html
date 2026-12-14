@@ -31,6 +31,13 @@
            borders + padding + header row + gap + the big remaining
            time, so the frame never grows or shrinks. */
         --next-card-height: calc(var(--big-time-size) + 82px);
+        /* Extra height added at the card's bottom edge only. It is
+           cancelled out by a negative bottom margin (and matching
+           bottom padding inside), so the clock, everything inside
+           the frame, and the item list below all stay exactly
+           where they were — only the bottom border sits lower,
+           closer to the list. */
+        --next-card-extra: 12px;
       }
       /* iPhone landscape: the clock/countdown column is about half
          the width, so the big digits are sized to that column and
@@ -128,24 +135,30 @@
       /* NEXT card */
       .next-card {
         margin-top: 1rem;
+        /* The negative bottom margin cancels the extra height, so
+           the list below does not move down. */
+        margin-bottom: calc(-1 * var(--next-card-extra));
         width: 100%;
         flex-shrink: 0;
         overflow: hidden;
         border-radius: 1.5rem;
         border: 2px solid #b9c4b2;
         background: #101012;
-        height: var(--next-card-height);
+        height: calc(var(--next-card-height) + var(--next-card-extra));
       }
       .next-card.normal {
         display: flex;
         flex-direction: column;
         justify-content: center;
-        padding: 1.25rem;
+        /* The extra bottom padding keeps the content box the
+           original height, so the header, remaining time, and
+           centred idle title keep their exact positions. */
+        padding: 1.25rem 1.25rem calc(1.25rem + var(--next-card-extra));
       }
       .next-card.final {
         display: block;
         text-align: left;
-        padding: 0.5rem 0.75rem;
+        padding: 0.5rem 0.75rem calc(0.5rem + var(--next-card-extra));
       }
       .next-header {
         display: flex;
@@ -717,7 +730,9 @@
         .offset-badge-row { padding-top: 0; padding-bottom: 0.5rem; }
         #clock { padding-top: 0; }
         .next-card { margin-top: 0.75rem; }
-        .next-card.normal { padding: 0.75rem 1rem; }
+        .next-card.normal {
+          padding: 0.75rem 1rem calc(0.75rem + var(--next-card-extra));
+        }
         .next-header { column-gap: 0.5rem; }
         .list-card { margin-top: 0; align-self: center; }
         .cue-list-scroll { max-height: 274px; }
