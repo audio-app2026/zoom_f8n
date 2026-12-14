@@ -116,7 +116,9 @@
       }
       #clock {
         white-space: nowrap;
-        padding-top: 1.75rem;
+        /* Extra space above the clock: the earlier small gap plus
+           about one event-row time pill's height (2.25rem). */
+        padding-top: calc(1.75rem + 2.25rem);
         text-align: center;
         line-height: 1;
         font-size: var(--big-time-size);
