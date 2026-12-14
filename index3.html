@@ -485,11 +485,33 @@
         background: #7a7a85;
       }
 
-      /* add row + settings gear */
+      /* analog clock (design 2: black dial, white 1–12 numerals,
+         minute ticks with longer/thicker 5-minute ticks, white
+         hour/minute hands, red second hand). It swaps with the
+         event list inside the same card, taking the list's
+         five-row height so the card and the add row below keep
+         their places when five or more rows are shown. */
+      .analog-panel {
+        display: flex;
+        height: 294px;
+        min-height: 0;
+        flex-shrink: 1;
+        align-items: center;
+        justify-content: center;
+        padding: 0.75rem;
+      }
+      .analog-panel svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* add row + analog toggle + settings gear */
       .add-row {
         display: flex;
         flex-shrink: 0;
         align-items: center;
+        gap: 0.5rem;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
         padding-right: 0.75rem;
       }
@@ -506,7 +528,7 @@
         color: #0a84ff;
       }
       #addBtn .plus { font-size: 1.875rem; font-weight: 300; line-height: 1; }
-      #gearBtn {
+      #analogBtn, #gearBtn {
         display: grid;
         height: 2.75rem;
         width: 2.75rem;
@@ -516,8 +538,14 @@
         background: var(--surface-2);
         color: var(--dim);
       }
-      #gearBtn:active { color: var(--text); }
-      #gearBtn svg { height: 1.5rem; width: 1.5rem; }
+      #analogBtn:active, #gearBtn:active { color: var(--text); }
+      #analogBtn svg, #gearBtn svg { height: 1.5rem; width: 1.5rem; }
+      /* While the analog clock is showing, its button stays lit
+         so it reads as the way back to the event list. */
+      #analogBtn[aria-pressed="true"] {
+        background: var(--accent);
+        color: #fff;
+      }
       #editError {
         margin: 0.5rem 0 0;
         flex-shrink: 0;
@@ -745,6 +773,7 @@
       @media (min-width: 640px) {
         .next-header { column-gap: 0.75rem; }
         .cue-list-scroll { max-height: 304px; }
+        .analog-panel { height: 304px; }
         .spacer-1 { height: 61px; }
         .spacer-2 { height: 122px; }
         .spacer-3 { height: 183px; }
@@ -789,6 +818,7 @@
         .next-header { column-gap: 0.5rem; }
         .list-card { margin-top: 0; align-self: center; }
         .cue-list-scroll { max-height: 274px; }
+        .analog-panel { height: 274px; }
         .spacer-1 { height: 55px; }
         .spacer-2 { height: 110px; }
         .spacer-3 { height: 165px; }
@@ -837,7 +867,8 @@
         </div>
 
         <div class="list-card">
-          <div class="list-scroll-wrap">
+          <div id="analogPanel" class="analog-panel" role="img" hidden></div>
+          <div id="listScrollWrap" class="list-scroll-wrap">
             <div id="listScroll" class="cue-list-scroll">
               <ul id="cueList"></ul>
               <div id="listSpacer" aria-hidden="true" hidden></div>
@@ -849,7 +880,26 @@
           </div>
           <div class="add-row">
             <button type="button" id="addBtn">
-              <span class="plus" aria-hidden="true">＋</span>イベントを追加
+              <span class="plus" aria-hidden="true">＋</span>イベント追加
+            </button>
+            <button
+              type="button"
+              id="analogBtn"
+              aria-label="アナログ時計を表示"
+              aria-pressed="false"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15.5 14" />
+              </svg>
             </button>
             <button type="button" id="gearBtn" aria-label="設定">
               <svg
@@ -1075,6 +1125,8 @@
 
       /* ---------- state ---------- */
       var view = "display";
+      // Analog clock swapped in place of the event list.
+      var analogOn = false;
       var offsetTenths = loadOffsetTenths();
       var soundOn = loadFlag("cue-sound");
       var vibrateOn = loadVibrateFlag();
@@ -1097,6 +1149,9 @@
       var offsetBadgeRowEl = document.getElementById("offsetBadgeRow");
       var offsetBadgeEl = document.getElementById("offsetBadge");
       var nextCardWrapEl = document.getElementById("nextCardWrap");
+      var listScrollWrapEl = document.getElementById("listScrollWrap");
+      var analogPanelEl = document.getElementById("analogPanel");
+      var analogBtn = document.getElementById("analogBtn");
       var listScrollEl = document.getElementById("listScroll");
       var cueListEl = document.getElementById("cueList");
       var listSpacerEl = document.getElementById("listSpacer");
@@ -2059,6 +2114,9 @@
       /* ---------- drawn scrollbar ---------- */
       var scrollbarState = { visible: false, thumbHeight: 0, thumbTop: 0 };
       function updateScrollbar() {
+        // The list is swapped out for the analog clock; its
+        // scrollbar is recomputed when it comes back.
+        if (analogOn) return;
         var scrollHeight = listScrollEl.scrollHeight;
         var clientHeight = listScrollEl.clientHeight;
         var scrollTop = listScrollEl.scrollTop;
@@ -2160,7 +2218,9 @@
       // it from the top. While a label is being typed in the list
       // the scroll is left alone.
       function scrollNextToTop(nextId) {
-        if (view !== "display" || nextId === null) return;
+        // While the analog clock replaces the list the rows have
+        // no height to measure; returning to the list re-aligns.
+        if (view !== "display" || analogOn || nextId === null) return;
         var active = document.activeElement;
         if (
           active instanceof HTMLInputElement &&
@@ -2593,6 +2653,15 @@
           rowStateSig = "";
           tick();
           updateScrollbar();
+          if (analogOn) {
+            updateAnalogClock();
+            cancelAnimationFrame(analogFrame);
+            analogFrame = requestAnimationFrame(analogLoop);
+          }
+        } else {
+          // The analog clock keeps its swapped-in state behind
+          // settings; only its sweep pauses while hidden.
+          cancelAnimationFrame(analogFrame);
         }
       }
       document
@@ -2606,10 +2675,140 @@
           setView("display");
         });
 
-      // "＋ イベントを追加": every press adds one more blank item at
+      /* ---------- analog clock ---------- */
+      // Design 2: black dial, white 1–12 numerals, a tick every
+      // minute (the 5-minute ticks longer and thicker), white
+      // hour/minute hands, and a red second hand. The hands run
+      // on adjustedNowMs(), so the 時刻の微調整 correction moves
+      // them exactly as it moves the digital clock. The second
+      // hand steps once a second (on the corrected second), and
+      // the hour/minute hands keep the same width all the way
+      // to the tip instead of tapering.
+      var analogHourHand = null;
+      var analogMinuteHand = null;
+      var analogSecondHand = null;
+      var analogFrame = 0;
+
+      function buildAnalogClock() {
+        var parts = [];
+        parts.push(
+          '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">',
+          '<circle cx="100" cy="100" r="97" fill="#050506" ' +
+            'stroke="#45454f" stroke-width="1.5" />'
+        );
+        for (var i = 0; i < 60; i++) {
+          var isHour = i % 5 === 0;
+          var angle = (i * 6 * Math.PI) / 180;
+          var inner = isHour ? 83 : 89;
+          var outer = 94;
+          parts.push(
+            '<line x1="' + (100 + inner * Math.sin(angle)).toFixed(2) +
+              '" y1="' + (100 - inner * Math.cos(angle)).toFixed(2) +
+              '" x2="' + (100 + outer * Math.sin(angle)).toFixed(2) +
+              '" y2="' + (100 - outer * Math.cos(angle)).toFixed(2) +
+              '" stroke="' + (isHour ? "#ffffff" : "#b9b9c2") +
+              '" stroke-width="' + (isHour ? 3.5 : 1.2) +
+              '" stroke-linecap="round" />'
+          );
+        }
+        for (var n = 1; n <= 12; n++) {
+          var numAngle = (n * 30 * Math.PI) / 180;
+          parts.push(
+            '<text x="' + (100 + 69 * Math.sin(numAngle)).toFixed(2) +
+              '" y="' + (100 - 69 * Math.cos(numAngle)).toFixed(2) +
+              '" fill="#ffffff" font-size="17" font-weight="700" ' +
+              'text-anchor="middle" dominant-baseline="central">' +
+              n +
+              "</text>"
+          );
+        }
+        parts.push(
+          '<g data-analog-hour><rect x="96.25" y="50" width="7.5" ' +
+            'height="62" fill="#ffffff" /></g>',
+          '<g data-analog-minute><rect x="97" y="32" width="6" ' +
+            'height="80" fill="#ffffff" /></g>',
+          '<g data-analog-second><line x1="100" y1="118" x2="100" ' +
+            'y2="22" stroke="#ff3b30" stroke-width="2" ' +
+            'stroke-linecap="round" /></g>',
+          '<circle cx="100" cy="100" r="4.5" fill="#ff3b30" />',
+          '<circle cx="100" cy="100" r="1.8" fill="#ffffff" />',
+          "</svg>"
+        );
+        analogPanelEl.innerHTML = parts.join("");
+        analogHourHand = analogPanelEl.querySelector("[data-analog-hour]");
+        analogMinuteHand = analogPanelEl.querySelector("[data-analog-minute]");
+        analogSecondHand = analogPanelEl.querySelector("[data-analog-second]");
+      }
+
+      function updateAnalogClock() {
+        if (!analogHourHand) return;
+        var now = new Date(adjustedNowMs());
+        // The second hand steps once a second; the minute/hour
+        // hands still creep smoothly between those steps.
+        var seconds = now.getSeconds();
+        var minutes =
+          now.getMinutes() + (seconds + now.getMilliseconds() / 1000) / 60;
+        var hours = (now.getHours() % 12) + minutes / 60;
+        analogHourHand.setAttribute(
+          "transform",
+          "rotate(" + hours * 30 + " 100 100)"
+        );
+        analogMinuteHand.setAttribute(
+          "transform",
+          "rotate(" + minutes * 6 + " 100 100)"
+        );
+        analogSecondHand.setAttribute(
+          "transform",
+          "rotate(" + seconds * 6 + " 100 100)"
+        );
+      }
+      function analogLoop() {
+        if (!analogOn) return;
+        updateAnalogClock();
+        analogFrame = requestAnimationFrame(analogLoop);
+      }
+
+      // The clock button left of the settings gear swaps the
+      // event list and the analog clock in the same card; the
+      // add row (with both buttons) stays put either way.
+      function setAnalog(on) {
+        analogOn = on;
+        analogPanelEl.hidden = !on;
+        listScrollWrapEl.hidden = on;
+        analogBtn.setAttribute("aria-pressed", String(on));
+        analogBtn.setAttribute(
+          "aria-label",
+          on ? "イベント一覧を表示" : "アナログ時計を表示"
+        );
+        if (on) {
+          if (openCueId !== null) setOpenCue(openCueId, false);
+          analogPanelEl.setAttribute(
+            "aria-label",
+            "アナログ時計 現在時刻 " + clockEl.textContent
+          );
+          updateAnalogClock();
+          cancelAnimationFrame(analogFrame);
+          analogFrame = requestAnimationFrame(analogLoop);
+        } else {
+          cancelAnimationFrame(analogFrame);
+          updateScrollbar();
+          // Coming back to the list, NEXT sits at its top again,
+          // as it does on first load and from settings.
+          if (prevNextId !== undefined) scrollNextToTop(prevNextId);
+        }
+      }
+      analogBtn.addEventListener("click", function () {
+        setAnalog(!analogOn);
+      });
+      buildAnalogClock();
+
+      // "＋ イベント追加": every press adds one more blank item at
       // the bottom of the list and opens its tenkey at once.
       document.getElementById("addBtn").addEventListener("click", function () {
         clearEditError();
+        // Adding an event belongs to the list, so bring it back
+        // if the analog clock is showing.
+        if (analogOn) setAnalog(false);
         openCueId = null;
         var cue = {
           id: nextId++,
@@ -2698,6 +2897,12 @@
           clockSig = text;
           clockEl.textContent = text;
           clockEl.setAttribute("aria-label", "現在時刻 " + text);
+          if (analogOn) {
+            analogPanelEl.setAttribute(
+              "aria-label",
+              "アナログ時計 現在時刻 " + text
+            );
+          }
         }
         if (view === "settings" && text !== settingsClockSig) {
           settingsClockSig = text;
