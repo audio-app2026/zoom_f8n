@@ -287,7 +287,19 @@
       .spacer-4 { height: 236px; }
 
       .cue-row { position: relative; overflow: hidden; }
-      .delete-bg { position: absolute; inset: 0; background: var(--red); }
+      /* The red delete area is only painted while its row is
+         actually displaced (swiping, open, or deleting). Keeping
+         it hidden under a closed row means scrolling the list can
+         never reveal a flash of red through a compositing lag or
+         a sub-pixel gap between rows. The button itself stays
+         focusable with transparent text until then, so keyboard
+         focus can still slide the row open. */
+      .delete-bg {
+        position: absolute;
+        inset: 0;
+        background: var(--red);
+        visibility: hidden;
+      }
       .delete-btn {
         position: absolute;
         right: 0;
@@ -296,7 +308,7 @@
         width: 88px;
         font-size: 1.125rem;
         font-weight: 600;
-        color: #fff;
+        color: transparent;
       }
       .row-content {
         position: relative;
@@ -1350,6 +1362,11 @@
         var drag = null;
         var suppressClick = false;
 
+        var deleteHideTimer = null;
+        function setDeleteVisible(visible) {
+          bg.style.visibility = visible ? "visible" : "hidden";
+          deleteBtn.style.color = visible ? "#fff" : "transparent";
+        }
         function applyOffset(value, durationMs) {
           offset = value;
           content.style.transition =
@@ -1357,6 +1374,24 @@
               ? "transform " + durationMs + "ms cubic-bezier(0.22, 1, 0.36, 1)"
               : "none";
           content.style.transform = "translate3d(" + value + "px, 0, 0)";
+          // Show the red delete area only while the row is
+          // displaced. When snapping shut it stays visible until
+          // the slide finishes, then hides so a closed row has no
+          // red layer under it while the list scrolls.
+          if (deleteHideTimer) {
+            window.clearTimeout(deleteHideTimer);
+            deleteHideTimer = null;
+          }
+          if (value < 0) {
+            setDeleteVisible(true);
+          } else if (durationMs > 0) {
+            deleteHideTimer = window.setTimeout(function () {
+              deleteHideTimer = null;
+              if (offset >= 0 && !deleting) setDeleteVisible(false);
+            }, durationMs + 30);
+          } else if (!deleting) {
+            setDeleteVisible(false);
+          }
         }
         // Snap open/shut: shorter travel finishes sooner, so a
         // small adjustment never feels like it is waiting on a
@@ -1448,10 +1483,19 @@
               (event.clientX - oldest.x) / (event.timeStamp - oldest.t);
           }
           if (!drag.active) {
-            // Small dead zone: the row starts following almost at
-            // once, while a vertical-dominant start stays a page
-            // scroll.
-            if (Math.abs(dx) < 5 || Math.abs(dx) <= Math.abs(dy)) return;
+            // Direction lock: once the finger has clearly moved
+            // vertically, this gesture is a list scroll and must
+            // never turn into a row swipe partway through (that
+            // flashed the red delete area while scrolling).
+            if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+              drag = null;
+              return;
+            }
+            // Small dead zone with clear horizontal dominance: the
+            // row starts following almost at once on a real swipe,
+            // while a diagonal scroll start does not nudge the row
+            // sideways and expose the delete area.
+            if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
             drag.active = true;
             suppressClick = true;
             try {
@@ -1479,7 +1523,15 @@
           if (!drag || drag.pointerId !== event.pointerId) return;
           var finished = drag;
           drag = null;
-          if (!finished.active) return;
+          if (!finished.active) {
+            // The browser cancelled the pointer because it took
+            // over the gesture to scroll the list: an open delete
+            // area closes instead of staying red while scrolling.
+            if (cancelled && openCueId === cue.id) {
+              setOpenCue(cue.id, false);
+            }
+            return;
+          }
           var width = row.offsetWidth || 320;
           var current = offset;
           var velocity = finished.velocity;
@@ -1513,8 +1565,6 @@
                 rowEls[key].snapTo(0);
               }
             });
-          } else if (cancelled && openCueId === cue.id) {
-            snapTo(-DELETE_WIDTH);
           } else {
             snapTo(0);
             setOpenCue(cue.id, false);
@@ -1740,6 +1790,18 @@
         }
       }
       listScrollEl.addEventListener("scroll", updateScrollbar);
+      // Scrolling the list with a wheel/trackpad also closes an
+      // open delete area, so the red never rides along while the
+      // list moves. (Touch scrolling closes it via pointercancel
+      // or the tap-outside handler; a plain scroll listener would
+      // also fire when keyboard focus scrolls a row into view.)
+      listScrollEl.addEventListener(
+        "wheel",
+        function () {
+          if (openCueId !== null) setOpenCue(openCueId, false);
+        },
+        { passive: true }
+      );
 
       // Dragging the scrollbar thumb scrolls the list; tapping the
       // track above/below the thumb jumps so the thumb centres
