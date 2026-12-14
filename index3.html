@@ -204,6 +204,21 @@
         text-align: center;
         color: var(--dim);
       }
+      /* Before any countdown has started, the frame shows only
+         the title, centred both vertically and horizontally. */
+      .next-card.idle {
+        align-items: center;
+      }
+      .next-idle-title {
+        margin: 0;
+        width: 100%;
+        white-space: nowrap;
+        text-align: center;
+        line-height: 1.2;
+        font-size: 40px;
+        font-weight: 800;
+        color: var(--dim);
+      }
       .final-inner {
         display: flex;
         height: 100%;
@@ -1100,6 +1115,10 @@
         var el = nextCardWrapEl.querySelector("[data-next-label]");
         if (el) fitOneLine(el, el.textContent, 24, 11);
       }
+      function fitIdleTitle() {
+        var el = nextCardWrapEl.querySelector("[data-idle-title]");
+        if (el) fitOneLine(el, el.textContent, 40, 16);
+      }
 
       /* ---------- final countdown fitted text ---------- */
       // Final-countdown text ("10" … "1", then "CUE") sized to be
@@ -1228,6 +1247,7 @@
         }
 
         var html;
+        var cardClass = "next-card normal";
         if (ctx.nextCue) {
           var cls =
             ctx.nextRemainingSec <= 10
@@ -1245,13 +1265,16 @@
           html =
             '<p class="next-empty">残りの項目はありません（すべて過ぎています）</p>';
         } else {
-          // No explanatory text anywhere: the frame stays empty
-          // until a timed item is registered.
-          html = "";
+          // Countdown not started yet (no timed item registered):
+          // the title alone, centred in the frame.
+          cardClass = "next-card normal idle";
+          html =
+            '<p class="next-idle-title" data-idle-title>カウントダウンCUEタイマー</p>';
         }
         nextCardWrapEl.innerHTML =
-          '<div class="next-card normal">' + html + "</div>";
+          '<div class="' + cardClass + '">' + html + "</div>";
         fitNextLabel();
+        fitIdleTitle();
       }
 
       /* ---------- item list ---------- */
@@ -2352,6 +2375,7 @@
         cancelAnimationFrame(resizeFrame);
         resizeFrame = requestAnimationFrame(function () {
           fitNextLabel();
+          fitIdleTitle();
           fitFinalText();
           updateScrollbar();
           var adjustedMs = adjustedNowMs();
@@ -2374,6 +2398,7 @@
         new ResizeObserver(function () {
           updateScrollbar();
           fitNextLabel();
+          fitIdleTitle();
           fitFinalText();
         }).observe(listScrollEl);
       }
