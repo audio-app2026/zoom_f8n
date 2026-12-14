@@ -2,7 +2,11 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- interactive-widget=resizes-visual: the on-screen keyboard
+         overlays the page instead of resizing the layout viewport,
+         so editing an event name never squeezes the clock, the
+         NEXT frame, and the list into the space above the keyboard. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0c" />
     <link rel="icon" href="data:," />
@@ -25,8 +29,12 @@
         --green: #30d158;
         /* The current time and the countdown share this size. It
            follows the width, but is also capped by the height so a
-           short screen never gets digits too tall for it. */
+           short screen never gets digits too tall for it. The cap
+           uses svh (the stable small-viewport height), not dvh:
+           dvh shrinks when the keyboard or browser chrome appears,
+           which shrank the digits and the NEXT frame mid-edit. */
         --big-time-size: clamp(56px, min(19vw, 24dvh), 168px);
+        --big-time-size: clamp(56px, min(19vw, 24svh), 168px);
         /* Fixed height of the white-framed NEXT card in every state:
            borders + padding + header row + gap + the big remaining
            time, so the frame never grows or shrinks. */
@@ -45,6 +53,7 @@
       @media (orientation: landscape) and (max-height: 600px) {
         :root {
           --big-time-size: clamp(44px, min(12.5vw, 26dvh), 120px);
+          --big-time-size: clamp(44px, min(12.5vw, 26svh), 120px);
           --next-card-height: calc(var(--big-time-size) + 70px);
         }
       }
@@ -87,10 +96,15 @@
       #app.display-mode {
         display: flex;
         flex-direction: column;
-        height: 100dvh;
+        /* svh, not dvh: the page height must not change when the
+           keyboard opens for event-name editing, or the flex
+           column squeezes the list card into whatever space is
+           left above the keyboard. */
+        height: 100vh;
+        height: 100svh;
         overflow: hidden;
       }
-      #app.settings-mode { min-height: 100dvh; }
+      #app.settings-mode { min-height: 100vh; min-height: 100svh; }
       .safe-top { height: env(safe-area-inset-top, 0px); flex-shrink: 0; }
 
       #mainView {
@@ -188,6 +202,8 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        /* Same size as the time to its left (.next-time). */
+        font-size: 1.25rem;
         font-weight: 700;
         line-height: 1.25;
         color: var(--green);
@@ -399,7 +415,19 @@
         font-weight: 600;
         line-height: 1.375;
         outline: none;
+        -webkit-appearance: none;
+        appearance: none;
+        /* When the browser scrolls the focused row into view
+           above the keyboard, keep it clear of the sticky NEXT
+           row pinned at the top of the list instead of sliding
+           underneath it. */
+        scroll-margin-top: 62px;
+        scroll-margin-bottom: 12px;
       }
+      /* The NEXT row itself is the sticky one, so it needs no
+         clearance — asking for it would scroll the list while
+         its name is being edited. */
+      #cueList > li.sticky-next .label-input { scroll-margin-top: 0; }
       .label-input:focus { background: #34343a; }
       .label-input::placeholder { font-size: 1rem; color: var(--dim); }
       .label-input.is-next { color: var(--green); }
@@ -1128,7 +1156,9 @@
       }
       function fitNextLabel() {
         var el = nextCardWrapEl.querySelector("[data-next-label]");
-        if (el) fitOneLine(el, el.textContent, 24, 11);
+        // Max size matches the time to its left (.next-time,
+        // 1.25rem = 20px); longer names shrink to fit one line.
+        if (el) fitOneLine(el, el.textContent, 20, 11);
       }
       function fitIdleTitle() {
         var el = nextCardWrapEl.querySelector("[data-idle-title]");
@@ -1318,6 +1348,83 @@
       var DELETE_WIDTH = 88;
       var TIME_PLACEHOLDER = "23:59:59";
       var rowEls = {}; // id -> {li, row, content, inner, badgeSlot, timeBtn, labelInput, dateBadgeEl, applyOffset, snapTo, isDeleting}
+
+      /* Editing an event name must not move anything. The CSS
+         already keeps the keyboard from resizing the layout
+         (resizes-visual + svh), but a webview that ignores those
+         still shrinks the viewport when the keyboard opens, and
+         the flex column then squeezes the list card while the
+         digits shrink with it. So while a label is being edited,
+         pin the page height and the big-digit size to the exact
+         pixels they had the moment editing started; the browser
+         pans to the focused row over an unchanged layout. The
+         pin is released once editing ends and the viewport has
+         grown back, so the restore is invisible. */
+      var editLayoutLock = null;
+      var editLayoutUnlockTimer = null;
+      function lockLayoutForLabelEdit() {
+        if (editLayoutUnlockTimer) {
+          window.clearTimeout(editLayoutUnlockTimer);
+          editLayoutUnlockTimer = null;
+        }
+        if (editLayoutLock) return;
+        var appHeight = appEl.getBoundingClientRect().height;
+        if (!(appHeight > 0)) return;
+        editLayoutLock = {
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+        };
+        document.documentElement.style.setProperty(
+          "--big-time-size",
+          getComputedStyle(clockEl).fontSize
+        );
+        appEl.style.height = appHeight + "px";
+      }
+      function unlockLayoutAfterLabelEdit() {
+        if (editLayoutUnlockTimer) {
+          window.clearTimeout(editLayoutUnlockTimer);
+          editLayoutUnlockTimer = null;
+        }
+        if (!editLayoutLock) return;
+        editLayoutLock = null;
+        document.documentElement.style.removeProperty("--big-time-size");
+        appEl.style.height = "";
+        fitNextLabel();
+        fitIdleTitle();
+        alignRemaining();
+        fitFinalText();
+        updateScrollbar();
+      }
+      function scheduleUnlockLayoutAfterLabelEdit() {
+        if (!editLayoutLock || editLayoutUnlockTimer) return;
+        var startedAt = Date.now();
+        var check = function () {
+          editLayoutUnlockTimer = null;
+          if (!editLayoutLock) return;
+          // Focus moved straight to another event name: editing
+          // is still going on, keep the pin.
+          var active = document.activeElement;
+          if (
+            active &&
+            active.classList &&
+            active.classList.contains("label-input")
+          ) {
+            return;
+          }
+          // Wait for the keyboard to finish closing and the
+          // viewport to return to its pre-edit height (with a
+          // cap, in case it legitimately stays smaller).
+          if (
+            window.innerHeight >= editLayoutLock.innerHeight - 2 ||
+            Date.now() - startedAt > 900
+          ) {
+            unlockLayoutAfterLabelEdit();
+            return;
+          }
+          editLayoutUnlockTimer = window.setTimeout(check, 50);
+        };
+        editLayoutUnlockTimer = window.setTimeout(check, 50);
+      }
 
       function setOpenCue(id, open) {
         openCueId = open ? id : openCueId === id ? null : openCueId;
@@ -1686,6 +1793,11 @@
         );
 
         /* in-place editing */
+        labelInput.addEventListener("focus", lockLayoutForLabelEdit);
+        labelInput.addEventListener(
+          "blur",
+          scheduleUnlockLayoutAfterLabelEdit
+        );
         row.addEventListener("focusin", function () {
           clearEditError();
         });
@@ -1741,6 +1853,36 @@
 
       function renderList() {
         var sorted = sortedCues();
+        // Rebuilding the rows must not disturb the list's scroll
+        // position or an edit in progress. Emptying the list
+        // collapses its height for a moment, which clamped the
+        // scroll back to the top after every event-name edit;
+        // and committing one name by tapping the next row's name
+        // destroyed the newly focused input, closing the
+        // keyboard. Capture both and restore them below.
+        var scrollTop = listScrollEl.scrollTop;
+        var active = document.activeElement;
+        var focusCueId = null;
+        var focusValue = "";
+        var focusSelStart = null;
+        var focusSelEnd = null;
+        if (
+          active &&
+          active.classList &&
+          active.classList.contains("label-input")
+        ) {
+          var activeRow = active.closest("[data-cue-row]");
+          if (activeRow) {
+            focusCueId = Number(activeRow.getAttribute("data-cue-row"));
+            focusValue = active.value;
+            try {
+              focusSelStart = active.selectionStart;
+              focusSelEnd = active.selectionEnd;
+            } catch (e) {
+              /* selection unavailable; focus alone is restored */
+            }
+          }
+        }
         rowEls = {};
         cueListEl.innerHTML = "";
         sorted.forEach(function (cue) {
@@ -1749,7 +1891,28 @@
         rowStateSig = "";
         updateSpacer(sorted);
         applyRowStates(true);
+        listScrollEl.scrollTop = scrollTop;
         updateScrollbar();
+        if (focusCueId !== null && rowEls[focusCueId]) {
+          var input = rowEls[focusCueId].labelInput;
+          if (document.activeElement !== input) {
+            input.value = focusValue;
+            try {
+              input.focus({ preventScroll: true });
+            } catch (e) {
+              input.focus();
+            }
+            if (focusSelStart !== null) {
+              try {
+                input.setSelectionRange(focusSelStart, focusSelEnd);
+              } catch (e) {
+                /* keep the caret wherever focus put it */
+              }
+            }
+            listScrollEl.scrollTop = scrollTop;
+            updateScrollbar();
+          }
+        }
       }
 
       // Blank space after the last row, only when the list scrolls
@@ -2432,6 +2595,15 @@
       function onResize() {
         cancelAnimationFrame(resizeFrame);
         resizeFrame = requestAnimationFrame(function () {
+          // A width change while editing is a rotation, not the
+          // keyboard (which only changes the height): release the
+          // editing pin so the layout can take its new shape.
+          if (
+            editLayoutLock &&
+            window.innerWidth !== editLayoutLock.innerWidth
+          ) {
+            unlockLayoutAfterLabelEdit();
+          }
           fitNextLabel();
           fitIdleTitle();
           alignRemaining();
