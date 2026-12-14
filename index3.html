@@ -188,6 +188,9 @@
         font-size: 0.875rem;
         color: var(--dim);
       }
+      /* Right-aligned as the base position; alignRemaining()
+         then shifts it so its seconds ones digit sits in the
+         same vertical column as the current time's. */
       .remaining {
         margin-top: 0.5rem;
         display: block;
@@ -1116,6 +1119,32 @@
         var el = nextCardWrapEl.querySelector("[data-idle-title]");
         if (el) fitOneLine(el, el.textContent, 40, 16);
       }
+      // Before the final 10 seconds, the countdown's seconds
+      // ones digit (its rightmost digit) lines up vertically
+      // under the current time's seconds ones digit (also its
+      // rightmost digit). Both use the same font size and
+      // tabular digits, so aligning the two text boxes' right
+      // edges aligns that digit column — and with it the whole
+      // seconds pair — without jitter as the digits change.
+      // The clock stays centred where it is; only the countdown
+      // shifts. The final-10-seconds display is centred and
+      // maximal, so it is not aligned this way.
+      function alignRemaining() {
+        var el = nextCardWrapEl.querySelector(".remaining");
+        if (!el || !clockEl.textContent) return;
+        el.style.transform = "";
+        var clockRange = document.createRange();
+        clockRange.selectNodeContents(clockEl);
+        var clockRect = clockRange.getBoundingClientRect();
+        if (clockRect.width <= 0) return;
+        var remainingRange = document.createRange();
+        remainingRange.selectNodeContents(el);
+        var shift =
+          clockRect.right - remainingRange.getBoundingClientRect().right;
+        if (isFinite(shift) && Math.abs(shift) > 0.01) {
+          el.style.transform = "translateX(" + shift + "px)";
+        }
+      }
 
       /* ---------- final countdown fitted text ---------- */
       // Final-countdown text ("10" … "1", then "CUE") sized to be
@@ -1267,6 +1296,7 @@
           '<div class="' + cardClass + '">' + html + "</div>";
         fitNextLabel();
         fitIdleTitle();
+        alignRemaining();
       }
 
       /* ---------- item list ---------- */
@@ -2389,6 +2419,7 @@
         resizeFrame = requestAnimationFrame(function () {
           fitNextLabel();
           fitIdleTitle();
+          alignRemaining();
           fitFinalText();
           updateScrollbar();
           var adjustedMs = adjustedNowMs();
@@ -2412,6 +2443,7 @@
           updateScrollbar();
           fitNextLabel();
           fitIdleTitle();
+          alignRemaining();
           fitFinalText();
         }).observe(listScrollEl);
       }
@@ -2422,7 +2454,8 @@
         var now = new Date(adjustedMs);
         var todayKey = dateKey(now);
         var text = clockText(now);
-        if (text !== clockSig) {
+        var clockChanged = text !== clockSig;
+        if (clockChanged) {
           clockSig = text;
           clockEl.textContent = text;
           clockEl.setAttribute("aria-label", "現在時刻 " + text);
@@ -2481,6 +2514,10 @@
           showFinal: showFinal,
           finalNumber: finalNumber,
         });
+        // The clock's right edge only moves when its hour gains
+        // or loses a digit; re-align then even if the countdown
+        // itself has not re-rendered yet this second.
+        if (clockChanged) alignRemaining();
         applyRowStates(false);
 
         var nextIdNow = nextCue ? nextCue.id : null;
