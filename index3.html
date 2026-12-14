@@ -981,7 +981,7 @@
         }
         // Initial state only: when no items have ever been saved,
         // prepare three blank items (shown with the 23:59:59 /
-        // 例：配信スタート placeholders). The flag is recorded first
+        // イベント名 placeholders). The flag is recorded first
         // so deleting every item later does not bring the starter
         // items back; saved items are never changed.
         var seeded = false;
@@ -1361,7 +1361,7 @@
           cue.label ? "「" + cue.label + "」の内容" : "空欄項目の内容"
         );
         labelInput.setAttribute("autocomplete", "off");
-        labelInput.setAttribute("placeholder", "例：配信スタート");
+        labelInput.setAttribute("placeholder", "イベント名");
         labelInput.value = cue.label;
         inner.appendChild(labelInput);
 
