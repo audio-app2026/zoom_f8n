@@ -773,7 +773,16 @@
         .left-col { min-height: 0; justify-content: center; }
         .offset-badge-row { padding-top: 0; padding-bottom: 0.5rem; }
         #clock { padding-top: 0; }
-        .next-card { margin-top: 0.75rem; }
+        /* iPhone landscape only (this whole block): the countdown
+           frame is 50px narrower on each side than the column.
+           Portrait, iPad, and desktop keep the full-width frame.
+           alignRemaining() moves the countdown with the frame. */
+        .next-card {
+          margin-top: 0.75rem;
+          width: calc(100% - 100px);
+          margin-left: 50px;
+          margin-right: 50px;
+        }
         .next-card.normal {
           padding: 0.75rem 1rem calc(0.75rem + var(--next-card-extra));
         }
@@ -1190,18 +1199,45 @@
       // The clock stays centred where it is; only the countdown
       // shifts. The final-10-seconds display is centred and
       // maximal, so it is not aligned this way.
+      // In iPhone landscape the frame is 50px narrower on each
+      // side, so the countdown moves with the frame: its right
+      // edge sits 50px left of the clock-aligned position,
+      // keeping the same place inside the frame instead of
+      // spilling past its right border. A long remaining time
+      // (with hours) that no longer fits the narrower frame
+      // shrinks just enough to stay inside it.
       function alignRemaining() {
         var el = nextCardWrapEl.querySelector(".remaining");
         if (!el || !clockEl.textContent) return;
         el.style.transform = "";
+        el.style.fontSize = "";
         var clockRange = document.createRange();
         clockRange.selectNodeContents(clockEl);
         var clockRect = clockRange.getBoundingClientRect();
         if (clockRect.width <= 0) return;
         var remainingRange = document.createRange();
         remainingRange.selectNodeContents(el);
-        var shift =
-          clockRect.right - remainingRange.getBoundingClientRect().right;
+        var remainingRect = remainingRange.getBoundingClientRect();
+        var available = el.clientWidth;
+        if (available > 0 && remainingRect.width > available) {
+          var currentSize = parseFloat(getComputedStyle(el).fontSize);
+          if (isFinite(currentSize) && currentSize > 0) {
+            el.style.fontSize =
+              Math.max(
+                10,
+                Math.floor((currentSize * available) / remainingRect.width)
+              ) + "px";
+            remainingRange = document.createRange();
+            remainingRange.selectNodeContents(el);
+            remainingRect = remainingRange.getBoundingClientRect();
+          }
+        }
+        var frameInset = window.matchMedia(
+          "(orientation: landscape) and (max-height: 600px)"
+        ).matches
+          ? 50
+          : 0;
+        var shift = clockRect.right - frameInset - remainingRect.right;
         if (isFinite(shift) && Math.abs(shift) > 0.01) {
           el.style.transform = "translateX(" + shift + "px)";
         }
