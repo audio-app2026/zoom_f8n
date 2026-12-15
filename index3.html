@@ -863,6 +863,16 @@
         .picker-keys { margin-top: 0.5rem; }
         .picker-key { height: 44px; font-size: 22px; }
       }
+
+      /* ---------- iPhone portrait: whole screen 40px lower ---------- */
+      /* Padding, not a transform: the clock, NEXT frame, and list
+         all move down 40px, and on a shorter screen the list card
+         (the one flexible part) absorbs the 40px instead of the
+         add row being pushed off the bottom edge. Landscape,
+         iPad, and desktop keep their current positions. */
+      @media (orientation: portrait) and (max-width: 600px) {
+        #mainView { padding-top: 40px; }
+      }
     </style>
   </head>
   <body>
