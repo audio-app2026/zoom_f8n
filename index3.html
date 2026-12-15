@@ -122,8 +122,14 @@
         max-width: 48rem;
         flex: 1;
         min-height: 0;
-        padding-left: 1rem;
-        padding-right: 1rem;
+        /* Safe-area insets on the sides too: launched as a web
+           app in iPhone landscape, the notch / Dynamic Island
+           side inset would otherwise let the clock's first digit
+           (and the list card's far edge) slide under it. The
+           insets are 0 in portrait and on desktop, so those
+           layouts are unchanged. */
+        padding-left: calc(1rem + env(safe-area-inset-left, 0px));
+        padding-right: calc(1rem + env(safe-area-inset-right, 0px));
         padding-bottom: calc(
           max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 1rem
         );
@@ -1252,26 +1258,77 @@
         var el = nextCardWrapEl.querySelector("[data-idle-title]");
         if (el) fitOneLine(el, el.textContent, 40, 16);
       }
-      // iPhone landscape: the clock column is only about half
-      // the screen, and at the stylesheet's big-time size a
-      // two-digit hour (15:47:46) is wider than that column, so
-      // the centred text spilled past its right edge and slid
-      // under the event list. Measure the actual text and, only
-      // when it does not fit, shrink --big-time-size just
-      // enough to fit with a small clearance. The countdown and
-      // the NEXT frame height follow the same variable, so they
-      // shrink together and keep their alignment; a one-digit
-      // hour keeps the full stylesheet size. Portrait is wide
-      // enough already and is left untouched.
+      // The big digits must never spill out of the clock column:
+      // in iPhone landscape that column is only about half the
+      // screen, and at the stylesheet's big-time size a
+      // two-digit hour (15:47:46) is wider than it, so the
+      // centred text slid under the event list. Measuring only
+      // the time currently on screen is not enough to guarantee
+      // the fit: "1" is narrower than the other digits, so a
+      // size that fits 16:32:58 could still overflow at
+      // 23:59:59, and refitting every second would make the
+      // digits grow and shrink as they change. Instead the
+      // size is decided from the widest time that can ever be
+      // shown with the same number of hour digits: every digit
+      // and the colon are measured in the clock itself, the
+      // widest valid HH:MM:SS combination is worked out from
+      // those widths, and that string is measured directly.
+      // Only when even it does not fit is --big-time-size
+      // shrunk, just enough to fit with a small clearance on
+      // both sides. The countdown and the NEXT frame height
+      // follow the same variable, so they shrink together and
+      // keep their alignment. A one-digit hour is fitted
+      // against the widest one-digit time, so it keeps its
+      // larger size; portrait is wide enough that the widest
+      // time already fits and nothing changes there.
       var clockFitKey = "";
+      function measureClockText(text) {
+        clockEl.textContent = text;
+        var range = document.createRange();
+        range.selectNodeContents(clockEl);
+        return range.getBoundingClientRect().width;
+      }
+      function widestClockText(hourDigits) {
+        var widths = {};
+        var chars = "0123456789:";
+        for (var i = 0; i < chars.length; i++) {
+          widths[chars[i]] = measureClockText(chars[i]);
+        }
+        var firstHour = hourDigits === 2 ? 10 : 0;
+        var lastHour = hourDigits === 2 ? 23 : 9;
+        var widest = "";
+        var widestWidth = -1;
+        for (var h = firstHour; h <= lastHour; h++) {
+          for (var m = 0; m < 60; m++) {
+            for (var s = 0; s < 60; s++) {
+              var text = h + ":" + pad2(m) + ":" + pad2(s);
+              var width = 0;
+              for (var c = 0; c < text.length; c++) {
+                width += widths[text[c]];
+              }
+              if (width > widestWidth) {
+                widestWidth = width;
+                widest = text;
+              }
+            }
+          }
+        }
+        return widest;
+      }
       function fitClockSize() {
         if (!clockEl.textContent) return;
         var landscape = window.matchMedia(
           "(orientation: landscape) and (max-height: 600px)"
         ).matches;
+        var hourDigits = clockEl.textContent.split(":")[0].length;
+        // The size only depends on the orientation, the column
+        // width, and whether the hour has one digit or two —
+        // not on the exact time — so it stays put while the
+        // seconds tick by.
         var key =
-          (landscape ? "L" : "P") + "|" + clockEl.textContent + "|" +
-          window.innerWidth + "x" + window.innerHeight;
+          (landscape ? "L" : "P") + "|" + hourDigits + "|" +
+          window.innerWidth + "x" + window.innerHeight + "|" +
+          clockEl.clientWidth;
         if (key === clockFitKey) return;
         // Hidden behind the settings view: leave the current
         // size in place and retry once the clock is visible
@@ -1280,10 +1337,13 @@
         clockFitKey = key;
         var root = document.documentElement;
         root.style.removeProperty("--big-time-size");
-        if (!landscape) return;
-        var range = document.createRange();
-        range.selectNodeContents(clockEl);
-        var textWidth = range.getBoundingClientRect().width;
+        var shownText = clockEl.textContent;
+        // Swapping the text and measuring synchronously, then
+        // putting the shown time back before anything paints,
+        // so the widest-time measurement never flashes on
+        // screen.
+        var textWidth = measureClockText(widestClockText(hourDigits));
+        clockEl.textContent = shownText;
         var available = clockEl.clientWidth - 8;
         if (textWidth <= available || textWidth <= 0) return;
         var current = parseFloat(getComputedStyle(clockEl).fontSize);
@@ -1549,6 +1609,11 @@
         editLayoutLock = null;
         document.documentElement.style.removeProperty("--big-time-size");
         appEl.style.height = "";
+        // Removing the pin also removed any fitted size, and
+        // the fit key would otherwise say nothing changed, so
+        // refit against the widest time before realigning.
+        clockFitKey = "";
+        fitClockSize();
         fitNextLabel();
         fitIdleTitle();
         alignRemaining();
