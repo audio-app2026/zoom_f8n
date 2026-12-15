@@ -1254,6 +1254,7 @@
 
       var CUES_KEY = "cue-items";
       var SEEDED_KEY = "cue-initial-seeded";
+      var STARTER_FIVE_KEY = "cue-starter-five";
       var cues = [];
       var nextId = 1;
 
@@ -1293,6 +1294,37 @@
                   : cues.reduce(function (max, cue) {
                       return Math.max(max, cue.id);
                     }, 0) + 1;
+              // One-time move from the earlier three starter
+              // blanks to five: if the saved list is still only
+              // blank starter items, pad it to five. A list with
+              // anything entered (or emptied on purpose) is left
+              // exactly as saved, and the flag keeps this from
+              // ever running again.
+              try {
+                if (localStorage.getItem(STARTER_FIVE_KEY) !== "1") {
+                  localStorage.setItem(STARTER_FIVE_KEY, "1");
+                  var allBlank =
+                    cues.length > 0 &&
+                    cues.length < 5 &&
+                    cues.every(function (cue) {
+                      return !cue.timeText && !cue.label;
+                    });
+                  if (allBlank) {
+                    var padToday = dateKey(new Date());
+                    while (cues.length < 5) {
+                      cues.push({
+                        id: nextId++,
+                        targetDate: padToday,
+                        timeText: "",
+                        label: "",
+                      });
+                    }
+                    saveCues();
+                  }
+                }
+              } catch (e) {
+                /* storage unavailable; the saved list still loads */
+              }
               return;
             }
           } catch (e) {
@@ -1300,14 +1332,15 @@
           }
         }
         // Initial state only: when no items have ever been saved,
-        // prepare three blank items (shown with the 23:59:59 /
-        // イベント名 placeholders). The flag is recorded first
-        // so deleting every item later does not bring the starter
-        // items back; saved items are never changed.
+        // prepare five blank items (shown with the 23:59:59 /
+        // イベント名入力 placeholders). The flags are recorded
+        // first so deleting every item later does not bring the
+        // starter items back; saved items are never changed.
         var seeded = false;
         try {
           seeded = localStorage.getItem(SEEDED_KEY) === "1";
           if (!seeded) localStorage.setItem(SEEDED_KEY, "1");
+          localStorage.setItem(STARTER_FIVE_KEY, "1");
         } catch (e) {
           seeded = false;
         }
@@ -1315,7 +1348,7 @@
         nextId = 1;
         if (!seeded) {
           var today = dateKey(new Date());
-          for (var i = 0; i < 3; i++) {
+          for (var i = 0; i < 5; i++) {
             cues.push({ id: nextId++, targetDate: today, timeText: "", label: "" });
           }
           saveCues();
@@ -1945,7 +1978,7 @@
           cue.label ? "「" + cue.label + "」の内容" : "空欄項目の内容"
         );
         labelInput.setAttribute("autocomplete", "off");
-        labelInput.setAttribute("placeholder", "イベント名");
+        labelInput.setAttribute("placeholder", "イベント名入力");
         labelInput.value = cue.label;
         inner.appendChild(labelInput);
 
