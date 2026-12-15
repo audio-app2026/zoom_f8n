@@ -167,7 +167,9 @@
            to clear the sheet's top edge, so the current time is
            never hidden behind the tenkey; closing the picker
            slides it back. A transform, so the countdown frame
-           and the list below never move. */
+           and the list below never move. In iPhone landscape
+           the clock does not slide at all: it stays in its
+           usual place beside the sheet. */
         transition: transform 0.35s ease;
       }
 
@@ -711,8 +713,9 @@
         justify-content: center;
         /* Dimmed only lightly, as on desktop and in iPhone
            landscape, so the current time — slid up clear of the
-           sheet while entering a time — stays readable behind
-           the backdrop. */
+           sheet while entering a time, except in iPhone
+           landscape where it stays in place — stays readable
+           behind the backdrop. */
         background: rgba(0, 0, 0, 0.35);
       }
       .picker-sheet {
@@ -3087,7 +3090,22 @@
         // the clock rises as far as it can without sliding
         // under the notch. Closing the picker clears the
         // transform and the clock slides back down.
+        // iPhone landscape is the exception: the clock never
+        // slides there, staying in its usual place beside the
+        // sheet (which already leaves the time visible through
+        // its minutes). Rotating into landscape with the picker
+        // open returns a slid-up clock to that usual place.
         function slideClockAboveSheet() {
+          var iphoneLandscape = window.matchMedia(
+            "(orientation: landscape) and (max-height: 600px)"
+          ).matches;
+          if (iphoneLandscape) {
+            if (pickerClockShift !== 0 || clockEl.style.transform) {
+              pickerClockShift = 0;
+              clockEl.style.transform = "";
+            }
+            return;
+          }
           if (!clockEl.textContent) return;
           var range = document.createRange();
           range.selectNodeContents(clockEl);
