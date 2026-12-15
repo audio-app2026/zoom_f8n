@@ -1118,17 +1118,19 @@
         .settings-section { padding: 1.5rem; }
         #settingsClock { font-size: clamp(48px, 6vw, 84px); }
 
-        /* Time entry on desktop: the picker sheet is centred
-           horizontally with its top edge aligned to the top
-           edge of the countdown frame (positionPicker() sets
-           the overlay's top padding from the frame's measured
-           position), and the backdrop dims less, so the current
-           time above the frame stays visible and readable while
-           entering a time. Phones and iPad keep their current
-           placement. */
+        /* Time entry on desktop (Mac browser): the picker sheet
+           sits right over the event list, towards its bottom —
+           centred horizontally over the list card with its
+           bottom edge aligned to the list card's bottom edge
+           (positionPicker() sets the overlay's padding from the
+           list card's measured position, so the flex box is
+           exactly the list card). The backdrop dims less, so
+           the current time and countdown frame on the left stay
+           visible and readable while entering a time. Phones
+           and iPad keep their current placement. */
         .picker-overlay {
-          align-items: flex-start;
-          padding: 0 1rem;
+          align-items: flex-end;
+          padding: 0;
           background: rgba(0, 0, 0, 0.35);
         }
         .picker-sheet {
@@ -1505,6 +1507,7 @@
       var offsetBadgeRowEl = document.getElementById("offsetBadgeRow");
       var offsetBadgeEl = document.getElementById("offsetBadge");
       var nextCardWrapEl = document.getElementById("nextCardWrap");
+      var listCardEl = document.querySelector(".list-card");
       var listScrollWrapEl = document.getElementById("listScrollWrap");
       var analogPanelEl = document.getElementById("analogPanel");
       var analogBtn = document.getElementById("analogBtn");
@@ -2808,8 +2811,8 @@
       var FIELD_COUNTS = [24, 60, 60];
       var FIELD_PLACEHOLDERS = TIME_PLACEHOLDER.split(":");
       // While the picker is open, this re-aligns it (desktop
-      // layout) when the countdown frame moves, e.g. the clock
-      // gaining an hour digit. Null when no picker is open.
+      // layout) over the event list when the layout moves, e.g.
+      // on resize. Null when no picker is open.
       var repositionPicker = null;
       // How far the background clock is currently slid up to
       // clear the picker sheet (0 when it is in its usual place,
@@ -3125,33 +3128,49 @@
             );
           }
         }
-        // Desktop layout: the sheet's top edge lines up with the
-        // countdown frame's top edge, centred horizontally, so
-        // the current time above the frame stays visible. The
-        // frame's position is measured rather than assumed, so
-        // the edges match whatever the window height, clock
-        // size, or correction badge. Other layouts keep the
-        // stylesheet placement (inline styles cleared).
+        // Desktop layout (Mac browser only): the sheet sits
+        // right over the event list, towards its bottom —
+        // centred horizontally over the list card, its bottom
+        // edge aligned with the list card's bottom edge, so
+        // the current time and countdown frame on the left
+        // stay fully visible. The overlay's padding is set
+        // from the list card's measured position, making the
+        // overlay's content box exactly the list card; the
+        // stylesheet's flex-end alignment then puts the sheet
+        // at the bottom of that box, and its width is capped
+        // by the list's width as well as its usual maximum.
+        // Other layouts keep the stylesheet placement (inline
+        // styles cleared).
         function positionPicker() {
           var desktop = window.matchMedia(
             "(min-width: 1024px) and (min-height: 601px) and " +
               "(hover: hover) and (pointer: fine)"
           ).matches;
-          var card = nextCardWrapEl.querySelector(".next-card");
-          if (!desktop || !card) {
+          if (!desktop || !listCardEl) {
             overlay.style.paddingTop = "";
+            overlay.style.paddingRight = "";
+            overlay.style.paddingBottom = "";
+            overlay.style.paddingLeft = "";
           } else {
+            var listRect = listCardEl.getBoundingClientRect();
             overlay.style.paddingTop =
-              Math.max(0, card.getBoundingClientRect().top) + "px";
+              Math.max(0, listRect.top) + "px";
+            overlay.style.paddingRight =
+              Math.max(0, window.innerWidth - listRect.right) + "px";
+            overlay.style.paddingBottom =
+              Math.max(0, window.innerHeight - listRect.bottom) + "px";
+            overlay.style.paddingLeft =
+              Math.max(0, listRect.left) + "px";
           }
           slideClockAboveSheet();
         }
         // Only while entering a time: the background current
         // time slides up just enough that its digits clear the
-        // sheet's top edge, so the tenkey never hides it. On a
-        // screen tall enough that the clock already clears the
-        // sheet (desktop, where the sheet starts at the frame
-        // below the clock) it does not move at all. The slide
+        // sheet's top edge, so the tenkey never hides it. When
+        // the clock already clears the sheet — or does not
+        // overlap it horizontally at all, as on desktop where
+        // the sheet sits over the event list beside the clock
+        // — it does not move at all. The slide
         // is capped at the safe-area top, so on a short screen
         // the clock rises as far as it can without sliding
         // under the notch. Closing the picker clears the
@@ -3261,8 +3280,17 @@
           // worked out from.
           var naturalTop = rect.top + pickerClockShift;
           var naturalBottom = rect.bottom + pickerClockShift;
-          var sheetTop = sheet.getBoundingClientRect().top;
-          var needed = naturalBottom + 12 - sheetTop;
+          var sheetRect = sheet.getBoundingClientRect();
+          // No horizontal overlap (desktop: the sheet is over
+          // the event list, beside the clock) means the sheet
+          // can never hide the digits, however high it sits —
+          // no slide, and any slide from before a resize is
+          // undone.
+          var overlapsSheet =
+            rect.right > sheetRect.left && rect.left < sheetRect.right;
+          var needed = overlapsSheet
+            ? naturalBottom + 12 - sheetRect.top
+            : 0;
           var maxShift = Math.max(
             0,
             naturalTop - ((safeTopEl ? safeTopEl.offsetHeight : 0) + 6)
@@ -3275,7 +3303,7 @@
         }
         function onPickerResize() {
           // After the global resize handler's animation frame,
-          // which refits the clock and so may move the frame.
+          // which refits the clock and so may move the layout.
           requestAnimationFrame(positionPicker);
         }
         repositionPicker = positionPicker;
@@ -3816,8 +3844,8 @@
         if (clockChanged) {
           alignRemaining();
           fitFinalText();
-          // A clock size change moves the countdown frame; keep
-          // an open tenkey's top edge aligned with it.
+          // Keep an open tenkey aligned over the event list
+          // (desktop) if the layout has shifted.
           if (repositionPicker) repositionPicker();
         }
         applyRowStates(false);
