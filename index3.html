@@ -25,6 +25,10 @@
         --border: #2b2b33;
         --accent: #2f7bff;
         --amber: #ffb020;
+        /* Countdown stages: yellow normally, orange from one
+           minute out, red from ten seconds out. */
+        --yellow: #FFFF00;
+        --orange: #ff9500;
         --red: #ff3b30;
         --green: #30d158;
         /* The current time and the countdown share this size. It
@@ -246,8 +250,9 @@
         font-size: var(--big-time-size);
         letter-spacing: -0.02em;
       }
-      .remaining.amber { color: var(--amber); }
-      .remaining.pulse { color: #fff; }
+      .remaining { color: var(--yellow); }
+      .remaining.orange { color: var(--orange); }
+      .remaining.red { color: var(--red); }
       /* Outside a countdown, the frame shows only the title,
          centred both vertically and horizontally on the frame
          itself. The bottom padding matches the top (dropping
@@ -304,9 +309,12 @@
         top: var(--countdown-shift-y);
         white-space: nowrap;
         text-align: center;
-        color: #fff;
+        /* The final 10…1 numbers are the red stage. */
+        color: var(--red);
         letter-spacing: -0.02em;
       }
+      /* "CUE" itself stays white, as before. */
+      .fitted-text.cue { color: var(--text); }
       @keyframes cue-pulse {
         0%, 100% { opacity: 1; }
         50% { opacity: 0.45; }
@@ -1538,7 +1546,9 @@
             nextHeaderHtml(ctx.finalCue, dateBadge(ctx.finalCue, ctx.todayKey)) +
             "</span>" +
             '<span class="final-body"><span class="fitted-wrap">' +
-            '<span class="num fitted-text" data-fitted aria-label="' +
+            '<span class="num fitted-text' +
+            (ctx.finalNumber === 0 ? " cue" : "") +
+            '" data-fitted aria-label="' +
             (ctx.finalNumber === 0 ? "CUE" : "あと " + text + " 秒") +
             '">' +
             text +
@@ -1564,11 +1574,15 @@
         var html;
         var cardClass = "next-card normal";
         if (ctx.nextCue) {
+          // Yellow normally, orange from one minute out, red
+          // from ten seconds out (the final 10…1 numbers are red
+          // too, while "CUE" stays white; this covers the final
+          // display having been dismissed by a tap).
           var cls =
             ctx.nextRemainingSec <= 10
-              ? "remaining pulse cue-pulse"
+              ? "remaining red cue-pulse"
               : ctx.nextRemainingSec <= 60
-                ? "remaining amber"
+                ? "remaining orange"
                 : "remaining";
           html =
             nextHeaderHtml(ctx.nextCue, dateBadge(ctx.nextCue, ctx.todayKey)) +
