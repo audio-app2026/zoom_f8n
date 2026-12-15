@@ -1005,17 +1005,105 @@
 
       /* ---------- iPhone portrait: whole screen 40px lower ---------- */
       /* Padding, not a transform: the clock, NEXT frame, and list
-         all move down 40px, and on a shorter screen the list card
-         (the one flexible part) absorbs the 40px instead of the
-         add row being pushed off the bottom edge. Landscape,
-         iPad, and desktop keep their current positions. Width
-         alone decides, with no orientation condition: the
-         keyboard shrinking the portrait viewport flips the
-         reported orientation to landscape, which must not take
-         this offset away mid-edit (real iPhone landscape is
-         wider than 600px, so it is unaffected). */
+         all move down 40px. Landscape, iPad, and desktop keep
+         their current positions. Width alone decides, with no
+         orientation condition: the keyboard shrinking the
+         portrait viewport flips the reported orientation to
+         landscape, which must not take this offset away mid-edit
+         (real iPhone landscape is wider than 600px, so it is
+         unaffected).
+
+         The full 40px + the clock's own top padding (104px in
+         all) and the width-sized digits only fit alongside the
+         list's five rows when the viewport is tall enough. In a
+         shorter portrait viewport — the phone's browser/webview
+         chrome above and below leaves roughly 630px on a
+         375×812 phone — that fixed stack used to squeeze the
+         flexible list card down to about three and a half rows
+         at startup. So the top space and the digit size are
+         budgeted from the stable small-viewport height (svh,
+         which the keyboard does not change, so nothing moves
+         mid-edit): everything else in the column is fixed
+         (frame margins and extra height, five 58px rows plus
+         dividers, the add row, bottom padding = 488px besides
+         the top space and twice the digit size, since the
+         frame height follows the digits), and the top space
+         (104px at most, 16px at least) and digits (19vw at
+         most) share what is left, keeping five full rows
+         visible. On a tall enough screen both reach their
+         usual sizes and the layout is exactly as before; only
+         on a very short screen do the rows themselves give up
+         a few pixels each. */
       @media (max-width: 600px) {
-        #mainView { padding-top: 40px; }
+        :root {
+          --big-time-size: clamp(
+            48px,
+            min(
+              19vw,
+              calc(
+                (100vh - 510px - env(safe-area-inset-top, 0px) -
+                  max(
+                    env(safe-area-inset-bottom, 0px),
+                    var(--bottom-padding, 0px)
+                  )) / 2
+              )
+            ),
+            168px
+          );
+          --big-time-size: clamp(
+            48px,
+            min(
+              19vw,
+              calc(
+                (100svh - 510px - env(safe-area-inset-top, 0px) -
+                  max(
+                    env(safe-area-inset-bottom, 0px),
+                    var(--bottom-padding, 0px)
+                  )) / 2
+              )
+            ),
+            168px
+          );
+          --top-space: clamp(
+            16px,
+            calc(
+              100vh - 494px - 38vw - env(safe-area-inset-top, 0px) -
+                max(
+                  env(safe-area-inset-bottom, 0px),
+                  var(--bottom-padding, 0px)
+                )
+            ),
+            104px
+          );
+          --top-space: clamp(
+            16px,
+            calc(
+              100svh - 494px - 38vw - env(safe-area-inset-top, 0px) -
+                max(
+                  env(safe-area-inset-bottom, 0px),
+                  var(--bottom-padding, 0px)
+                )
+            ),
+            104px
+          );
+          --row-h: clamp(
+            50px,
+            calc(58px - max(0px, 604px - 100vh) * 0.25),
+            58px
+          );
+          --row-h: clamp(
+            50px,
+            calc(58px - max(0px, 604px - 100svh) * 0.25),
+            58px
+          );
+        }
+        /* The 104px top space split as before: 40px above the
+           whole screen, 64px above the clock itself. */
+        #mainView { padding-top: calc(var(--top-space) * 0.3846); }
+        #clock { padding-top: calc(var(--top-space) * 0.6154); }
+        .cue-list-scroll { max-height: calc(var(--row-h) * 5 + 4px); }
+        .analog-panel { height: calc(var(--row-h) * 5 + 4px); }
+        .row-content { height: var(--row-h); }
       }
 
       /* Shorter iPhone landscape heights (SE / mini): one step
@@ -1399,8 +1487,6 @@
       }
 
       var CUES_KEY = "cue-items";
-      var SEEDED_KEY = "cue-initial-seeded";
-      var STARTER_FIVE_KEY = "cue-starter-five";
       var cues = [];
       var nextId = 1;
 
@@ -1415,90 +1501,22 @@
         }
       }
       function loadCues() {
-        var stored = null;
-        try {
-          stored = localStorage.getItem(CUES_KEY);
-        } catch (e) {
-          stored = null;
-        }
-        if (stored) {
-          try {
-            var parsed = JSON.parse(stored);
-            if (parsed && Array.isArray(parsed.cues)) {
-              cues = parsed.cues.filter(function (cue) {
-                return (
-                  cue &&
-                  typeof cue.id === "number" &&
-                  typeof cue.targetDate === "string" &&
-                  typeof cue.timeText === "string" &&
-                  typeof cue.label === "string"
-                );
-              });
-              nextId =
-                typeof parsed.nextId === "number" && parsed.nextId > 0
-                  ? parsed.nextId
-                  : cues.reduce(function (max, cue) {
-                      return Math.max(max, cue.id);
-                    }, 0) + 1;
-              // One-time move from the earlier three starter
-              // blanks to five: if the saved list is still only
-              // blank starter items, pad it to five. A list with
-              // anything entered (or emptied on purpose) is left
-              // exactly as saved, and the flag keeps this from
-              // ever running again.
-              try {
-                if (localStorage.getItem(STARTER_FIVE_KEY) !== "1") {
-                  localStorage.setItem(STARTER_FIVE_KEY, "1");
-                  var allBlank =
-                    cues.length > 0 &&
-                    cues.length < 5 &&
-                    cues.every(function (cue) {
-                      return !cue.timeText && !cue.label;
-                    });
-                  if (allBlank) {
-                    var padToday = dateKey(new Date());
-                    while (cues.length < 5) {
-                      cues.push({
-                        id: nextId++,
-                        targetDate: padToday,
-                        timeText: "",
-                        label: "",
-                      });
-                    }
-                    saveCues();
-                  }
-                }
-              } catch (e) {
-                /* storage unavailable; the saved list still loads */
-              }
-              return;
-            }
-          } catch (e) {
-            /* fall through to the initial state */
-          }
-        }
-        // Initial state only: when no items have ever been saved,
-        // prepare five blank items (shown with the 23:59:59 /
-        // イベント名入力 placeholders). The flags are recorded
-        // first so deleting every item later does not bring the
-        // starter items back; saved items are never changed.
-        var seeded = false;
-        try {
-          seeded = localStorage.getItem(SEEDED_KEY) === "1";
-          if (!seeded) localStorage.setItem(SEEDED_KEY, "1");
-          localStorage.setItem(STARTER_FIVE_KEY, "1");
-        } catch (e) {
-          seeded = false;
-        }
+        // Every startup begins from the same blank list: five
+        // blank items (shown with the 23:59:59 / イベント名入力
+        // placeholders). Items entered in an earlier session —
+        // yesterday's cues included — never carry over, so the
+        // saved list is not read back; it is overwritten with
+        // the blanks, and edits during this session save as
+        // before until the next startup resets them again.
+        // Settings (time correction, sound, vibration, wake)
+        // are separate and still persist.
         cues = [];
         nextId = 1;
-        if (!seeded) {
-          var today = dateKey(new Date());
-          for (var i = 0; i < 5; i++) {
-            cues.push({ id: nextId++, targetDate: today, timeText: "", label: "" });
-          }
-          saveCues();
+        var today = dateKey(new Date());
+        for (var i = 0; i < 5; i++) {
+          cues.push({ id: nextId++, targetDate: today, timeText: "", label: "" });
         }
+        saveCues();
       }
 
       /* ---------- state ---------- */
