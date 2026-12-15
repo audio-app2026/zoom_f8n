@@ -178,8 +178,10 @@
         flex-direction: column;
         justify-content: center;
         /* The extra bottom padding keeps the content box the
-           original height, so the header, remaining time, and
-           centred idle title keep their exact positions. */
+           original height, so the header and remaining time keep
+           their exact positions. The idle title overrides the
+           bottom padding below so it centres on the frame
+           itself, extra bottom space included. */
         padding: 1.25rem 1.25rem calc(1.25rem + var(--next-card-extra));
       }
       .next-card.final {
@@ -247,9 +249,16 @@
       .remaining.amber { color: var(--amber); }
       .remaining.pulse { color: #fff; }
       /* Outside a countdown, the frame shows only the title,
-         centred both vertically and horizontally. */
-      .next-card.idle {
+         centred both vertically and horizontally on the frame
+         itself. The bottom padding matches the top (dropping
+         the extra bottom space the countdown states keep), so
+         the flex centring lands on the frame's true centre
+         instead of half the extra space above it; the title's
+         full width and centred text centre it horizontally. */
+      .next-card.normal.idle {
         align-items: center;
+        justify-content: center;
+        padding-bottom: 1.25rem;
       }
       .next-idle-title {
         margin: 0;
@@ -257,7 +266,8 @@
         white-space: nowrap;
         text-align: center;
         line-height: 1.2;
-        font-size: 40px;
+        /* Two steps smaller than the earlier 40px. */
+        font-size: 32px;
         font-weight: 800;
         color: var(--dim);
       }
@@ -829,6 +839,9 @@
         .next-card.normal {
           padding: 0.75rem 1rem calc(0.75rem + var(--next-card-extra));
         }
+        /* Idle title centred on the frame here too: bottom
+           padding matches this orientation's top padding. */
+        .next-card.normal.idle { padding-bottom: 0.75rem; }
         .next-header { column-gap: 0.5rem; }
         .list-card { margin-top: 0; align-self: center; }
         .cue-list-scroll { max-height: 274px; }
@@ -1266,7 +1279,10 @@
       }
       function fitIdleTitle() {
         var el = nextCardWrapEl.querySelector("[data-idle-title]");
-        if (el) fitOneLine(el, el.textContent, 40, 16);
+        // Max size matches .next-idle-title (32px, two steps
+        // smaller than the earlier 40px); it only shrinks further
+        // on a frame too narrow for the title at that size.
+        if (el) fitOneLine(el, el.textContent, 32, 16);
       }
       // The big digits must never spill out of the clock column:
       // in iPhone landscape that column is only about half the
