@@ -811,14 +811,14 @@
         .offset-badge-row { padding-top: 0; padding-bottom: 0.5rem; }
         #clock { padding-top: 0; }
         /* iPhone landscape only (this whole block): the countdown
-           frame is 50px narrower on each side than the column.
+           frame is 30px narrower on each side than the column.
            Portrait, iPad, and desktop keep the full-width frame.
            alignRemaining() moves the countdown with the frame. */
         .next-card {
           margin-top: 0.75rem;
-          width: calc(100% - 100px);
-          margin-left: 50px;
-          margin-right: 50px;
+          width: calc(100% - 60px);
+          margin-left: 30px;
+          margin-right: 30px;
         }
         .next-card.normal {
           padding: 0.75rem 1rem calc(0.75rem + var(--next-card-extra));
@@ -1303,9 +1303,9 @@
       // The clock stays centred where it is; only the countdown
       // shifts. The final-10-seconds display is centred and
       // maximal, so it is not aligned this way.
-      // In iPhone landscape the frame is 50px narrower on each
+      // In iPhone landscape the frame is 30px narrower on each
       // side, so the countdown moves with the frame: its right
-      // edge sits 50px left of the clock-aligned position,
+      // edge sits 30px left of the clock-aligned position,
       // keeping the same place inside the frame instead of
       // spilling past its right border. A long remaining time
       // (with hours) that no longer fits the narrower frame
@@ -1339,7 +1339,7 @@
         var frameInset = window.matchMedia(
           "(orientation: landscape) and (max-height: 600px)"
         ).matches
-          ? 50
+          ? 30
           : 0;
         var shift = clockRect.right - frameInset - remainingRect.right;
         if (isFinite(shift) && Math.abs(shift) > 0.01) {
