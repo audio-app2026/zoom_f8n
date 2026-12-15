@@ -1003,18 +1003,17 @@
         .settings-section { padding: 1.5rem; }
         #settingsClock { font-size: clamp(48px, 6vw, 84px); }
 
-        /* Time entry on desktop: the tenkey sheet sits at the
-           bottom centre instead of screen centre, and the
-           backdrop dims less, so the current time behind it
-           stays visible and readable while entering a time.
-           Phones and iPad keep their current placement. */
+        /* Time entry on desktop: the tenkey sheet is centred
+           horizontally with its top edge aligned to the top
+           edge of the countdown frame (positionPicker() sets
+           the overlay's top padding from the frame's measured
+           position), and the backdrop dims less, so the current
+           time above the frame stays visible and readable while
+           entering a time. Phones and iPad keep their current
+           placement. */
         .picker-overlay {
-          align-items: flex-end;
-          padding: 0 1rem
-            calc(
-              max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) +
-                1.5rem
-            );
+          align-items: flex-start;
+          padding: 0 1rem;
           background: rgba(0, 0, 0, 0.35);
         }
         .picker-sheet {
@@ -2604,6 +2603,10 @@
       var FIELD_LABELS = ["時", "分", "秒"];
       var FIELD_MAX_TENS = [2, 5, 5];
       var FIELD_PLACEHOLDERS = TIME_PLACEHOLDER.split(":");
+      // While the picker is open, this re-aligns it (desktop
+      // layout) when the countdown frame moves, e.g. the clock
+      // gaining an hour digit. Null when no picker is open.
+      var repositionPicker = null;
 
       function openPicker(cueId) {
         var cue = findCue(cueId);
@@ -2751,6 +2754,33 @@
             finish(fields);
           }
         }
+        // Desktop layout: the sheet's top edge lines up with the
+        // countdown frame's top edge, centred horizontally, so
+        // the current time above the frame stays visible. The
+        // frame's position is measured rather than assumed, so
+        // the edges match whatever the window height, clock
+        // size, or correction badge. Other layouts keep the
+        // stylesheet placement (inline styles cleared).
+        function positionPicker() {
+          var desktop = window.matchMedia(
+            "(min-width: 1024px) and (min-height: 601px) and " +
+              "(hover: hover) and (pointer: fine)"
+          ).matches;
+          var card = nextCardWrapEl.querySelector(".next-card");
+          if (!desktop || !card) {
+            overlay.style.paddingTop = "";
+            return;
+          }
+          overlay.style.paddingTop =
+            Math.max(0, card.getBoundingClientRect().top) + "px";
+        }
+        function onPickerResize() {
+          // After the global resize handler's animation frame,
+          // which refits the clock and so may move the frame.
+          requestAnimationFrame(positionPicker);
+        }
+        repositionPicker = positionPicker;
+        window.addEventListener("resize", onPickerResize);
         window.addEventListener("keydown", onKey);
         overlay.addEventListener("click", function () {
           closePicker();
@@ -2859,9 +2889,14 @@
             .addEventListener("click", pressBackspace);
         }
         render();
+        positionPicker();
 
         pickerCleanup = function () {
           window.removeEventListener("keydown", onKey);
+          window.removeEventListener("resize", onPickerResize);
+          if (repositionPicker === positionPicker) {
+            repositionPicker = null;
+          }
           if (finishTimer) window.clearTimeout(finishTimer);
           overlay.remove();
         };
@@ -3327,6 +3362,9 @@
         if (clockChanged) {
           alignRemaining();
           fitFinalText();
+          // A clock size change moves the countdown frame; keep
+          // an open tenkey's top edge aligned with it.
+          if (repositionPicker) repositionPicker();
         }
         applyRowStates(false);
 
