@@ -874,6 +874,22 @@
         .picker-sheet { border-radius: 1.5rem; }
       }
 
+      /* ---------- iPad: picker sheet flush with the bottom ---------- */
+      /* On iPad (a touch screen at least 640px wide and taller
+         than the iPhone-landscape band; a mouse-driven PC window
+         is excluded by the hover/pointer conditions and keeps
+         its placement below), the time-entry sheet is not centred:
+         its bottom edge sits right at the bottom of the screen,
+         with square bottom corners. The safe-area padding inside
+         the sheet still keeps キャンセル／完了 clear of the home
+         indicator. iPhone portrait already sits flush this way,
+         and iPhone landscape keeps its right-edge placement. */
+      @media (min-width: 640px) and (min-height: 601px) and
+        (hover: none) and (pointer: coarse) {
+        .picker-overlay { align-items: flex-end; }
+        .picker-sheet { border-radius: 1.5rem 1.5rem 0 0; }
+      }
+
       /* ---------- iPhone landscape: two columns ---------- */
       @media (orientation: landscape) and (max-height: 600px) {
         #mainView {
