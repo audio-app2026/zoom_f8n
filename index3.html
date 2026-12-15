@@ -1244,6 +1244,47 @@
         var el = nextCardWrapEl.querySelector("[data-idle-title]");
         if (el) fitOneLine(el, el.textContent, 40, 16);
       }
+      // iPhone landscape: the clock column is only about half
+      // the screen, and at the stylesheet's big-time size a
+      // two-digit hour (15:47:46) is wider than that column, so
+      // the centred text spilled past its right edge and slid
+      // under the event list. Measure the actual text and, only
+      // when it does not fit, shrink --big-time-size just
+      // enough to fit with a small clearance. The countdown and
+      // the NEXT frame height follow the same variable, so they
+      // shrink together and keep their alignment; a one-digit
+      // hour keeps the full stylesheet size. Portrait is wide
+      // enough already and is left untouched.
+      var clockFitKey = "";
+      function fitClockSize() {
+        if (!clockEl.textContent) return;
+        var landscape = window.matchMedia(
+          "(orientation: landscape) and (max-height: 600px)"
+        ).matches;
+        var key =
+          (landscape ? "L" : "P") + "|" + clockEl.textContent + "|" +
+          window.innerWidth + "x" + window.innerHeight;
+        if (key === clockFitKey) return;
+        // Hidden behind the settings view: leave the current
+        // size in place and retry once the clock is visible
+        // again (the key is not stored).
+        if (clockEl.clientWidth <= 0) return;
+        clockFitKey = key;
+        var root = document.documentElement;
+        root.style.removeProperty("--big-time-size");
+        if (!landscape) return;
+        var range = document.createRange();
+        range.selectNodeContents(clockEl);
+        var textWidth = range.getBoundingClientRect().width;
+        var available = clockEl.clientWidth - 8;
+        if (textWidth <= available || textWidth <= 0) return;
+        var current = parseFloat(getComputedStyle(clockEl).fontSize);
+        if (!isFinite(current) || current <= 0) return;
+        var fitted = Math.floor((current * available) / textWidth);
+        if (fitted < current) {
+          root.style.setProperty("--big-time-size", fitted + "px");
+        }
+      }
       // Before the final 10 seconds, the countdown's seconds
       // ones digit (its rightmost digit) lines up vertically
       // under the current time's seconds ones digit (also its
@@ -2651,6 +2692,9 @@
         if (isDisplay) {
           nextCardSig = "";
           rowStateSig = "";
+          // The hour may have gained a digit while the clock
+          // was hidden behind settings; refit before showing.
+          fitClockSize();
           tick();
           updateScrollbar();
           if (analogOn) {
@@ -2855,6 +2899,7 @@
           ) {
             unlockLayoutAfterLabelEdit();
           }
+          fitClockSize();
           fitNextLabel();
           fitIdleTitle();
           alignRemaining();
@@ -2896,6 +2941,10 @@
         if (clockChanged) {
           clockSig = text;
           clockEl.textContent = text;
+          // Before the NEXT card renders, so a size change (the
+          // hour gaining a digit) is already in effect for the
+          // frame height and the countdown fitting below.
+          fitClockSize();
           clockEl.setAttribute("aria-label", "現在時刻 " + text);
           if (analogOn) {
             analogPanelEl.setAttribute(
@@ -2960,8 +3009,13 @@
         });
         // The clock's right edge only moves when its hour gains
         // or loses a digit; re-align then even if the countdown
-        // itself has not re-rendered yet this second.
-        if (clockChanged) alignRemaining();
+        // itself has not re-rendered yet this second. The final
+        // countdown refits too, since fitClockSize() may have
+        // changed the frame height.
+        if (clockChanged) {
+          alignRemaining();
+          fitFinalText();
+        }
         applyRowStates(false);
 
         var nextIdNow = nextCue ? nextCue.id : null;
