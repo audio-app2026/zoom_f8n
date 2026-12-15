@@ -153,6 +153,7 @@
         color: var(--amber);
       }
       #clock {
+        position: relative;
         white-space: nowrap;
         /* Extra space above the clock: the earlier small gap plus
            about one event-row time pill's height (2.25rem). */
@@ -161,6 +162,13 @@
         line-height: 1;
         font-size: var(--big-time-size);
         letter-spacing: -0.02em;
+        /* While the time picker is open, the clock slides up
+           (transform set by slideClockAboveSheet()) just enough
+           to clear the sheet's top edge, so the current time is
+           never hidden behind the tenkey; closing the picker
+           slides it back. A transform, so the countdown frame
+           and the list below never move. */
+        transition: transform 0.35s ease;
       }
 
       /* NEXT card */
@@ -327,6 +335,7 @@
       .zero-flash { animation: zero-flash 0.9s ease-out 3; }
       @media (prefers-reduced-motion: reduce) {
         .cue-pulse, .zero-flash { animation: none; }
+        #clock { transition: none; }
       }
 
       /* item list */
@@ -687,7 +696,12 @@
       }
       .toggle-switch.on .toggle-knob { transform: translateX(20px); }
 
-      /* ---------- tenkey sheet ---------- */
+      /* ---------- time picker sheet (+/- steppers + tenkey) ---------- */
+      /* 時・分・秒 labels, a row of + buttons, the selected time
+         時 : 分 : 秒, a row of - buttons, then the tenkey, and
+         キャンセル／完了 at the very bottom. The +/- buttons and
+         the tenkey stay in sync; values loop (時 23<->0, 分・秒
+         59<->00) with no carry into the next field. */
       .picker-overlay {
         position: fixed;
         inset: 0;
@@ -695,90 +709,108 @@
         display: flex;
         align-items: flex-end;
         justify-content: center;
-        background: rgba(0, 0, 0, 0.6);
+        /* Dimmed only lightly, as on desktop and in iPhone
+           landscape, so the current time — slid up clear of the
+           sheet while entering a time — stays readable behind
+           the backdrop. */
+        background: rgba(0, 0, 0, 0.35);
       }
       .picker-sheet {
         width: 100%;
         max-width: 26rem;
+        max-height: 100svh;
+        overflow-y: auto;
         border-radius: 1.5rem 1.5rem 0 0;
         background: #232327;
-        padding: 0.375rem 0.875rem 0;
+        padding: 0.75rem 0.875rem 0;
         color: var(--text);
       }
       .picker-inner { padding-bottom: 1rem; }
-      .picker-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+
+      /* selected-time display; each segment is also the button
+         that selects that field for tenkey entry */
+      .picker-display {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
       }
-      .picker-cancel { padding: 0.375rem 0.5rem; font-size: 1rem; color: var(--dim); }
-      .picker-title {
-        margin: 0;
+      .picker-seg {
+        /* one segment per 時・分・秒 column, aligned with the
+           +/- buttons above and below it; the colons float on
+           the column boundaries */
+        margin: 0 0.625rem;
         min-width: 0;
-        flex: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        padding: 0 0.5rem;
+        border-radius: 0.75rem;
+        padding: 0.25rem 0.5rem;
         text-align: center;
-        font-weight: 600;
+        font-size: 40px;
+        line-height: 1.15;
+        background: #34343a;
       }
-      .picker-done {
-        padding: 0.375rem 0.5rem;
-        font-size: 1rem;
-        font-weight: 700;
-        color: #0a84ff;
+      .picker-seg.active {
+        background: rgba(255, 255, 255, 0.15);
+        box-shadow: 0 0 0 2px #0a84ff;
       }
-      .picker-done:disabled { opacity: 0.3; }
-      .picker-fields {
-        margin-top: 0.25rem;
-        display: flex;
-        align-items: flex-end;
-        gap: 0.375rem;
-      }
-      .picker-field-group {
-        display: flex;
-        flex: 1;
-        align-items: flex-end;
-        gap: 0.375rem;
-      }
+      .picker-seg .dim { color: var(--dim); }
       .picker-colon {
-        padding-bottom: 1rem;
-        font-size: 1.5rem;
+        position: absolute;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 32px;
+        line-height: 1;
         color: var(--dim);
       }
-      .picker-field-wrap { flex: 1; }
-      .picker-field-label {
+      .picker-display .picker-colon:nth-child(2) { left: 33.333%; }
+      .picker-display .picker-colon:nth-child(4) { left: 66.666%; }
+
+      /* +/- steppers: labels, + row above the values, - row
+         below them, one column per 時・分・秒 field */
+      .picker-step-labels {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .picker-step-label {
         margin: 0;
-        padding-bottom: 0.25rem;
         text-align: center;
         font-size: 0.75rem;
         font-weight: 600;
         letter-spacing: 0.1em;
         color: var(--dim);
       }
-      .picker-field {
-        width: 100%;
+      .picker-step-label.active { color: #0a84ff; }
+      .picker-step-row {
+        margin-top: 0.375rem;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .picker-step {
+        margin: 0 0.625rem;
+        min-width: 0;
+        height: 44px;
         border-radius: 0.75rem;
-        padding: 0.375rem 0;
-        text-align: center;
-        font-size: 32px;
+        background: #0a84ff;
+        color: #fff;
+        font-size: 28px;
         line-height: 1;
-        background: #34343a;
+        /* Long-press repeats, so a held button must not scroll
+           the sheet, select text, or raise the iOS callout. */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
       }
-      .picker-field.active {
-        background: rgba(255, 255, 255, 0.15);
-        box-shadow: 0 0 0 2px #0a84ff;
-      }
-      .picker-field .dim { color: var(--dim); }
+      .picker-step:active { background: #0060df; }
+      .picker-display { margin-top: 0.375rem; }
+
+      /* tenkey */
       .picker-keys {
-        margin-top: 0.625rem;
+        margin-top: 0.75rem;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 0.375rem;
       }
       .picker-key {
-        height: 52px;
+        height: 50px;
         border-radius: 0.75rem;
         background: #34343a;
         font-size: 24px;
@@ -786,6 +818,28 @@
       }
       .picker-key:active { background: #48484f; }
       .picker-key.backspace { font-size: 1.25rem; }
+
+      /* キャンセル／完了 at the very bottom */
+      .picker-actions {
+        margin-top: 0.625rem;
+        display: flex;
+        gap: 0.625rem;
+      }
+      .picker-cancel, .picker-done {
+        flex: 1;
+        height: 50px;
+        border-radius: 0.75rem;
+        font-size: 1.0625rem;
+      }
+      .picker-cancel { background: #34343a; color: var(--text); }
+      .picker-cancel:active { background: #48484f; }
+      .picker-done {
+        background: #0a84ff;
+        font-weight: 700;
+        color: #fff;
+      }
+      .picker-done:active { background: #409cff; }
+      .picker-done:disabled { opacity: 0.3; }
       .picker-safe {
         padding-bottom: max(
           env(safe-area-inset-bottom, 0px),
@@ -879,10 +933,38 @@
         }
         .settings-header { grid-column: span 2; padding-top: 0.5rem; }
 
-        .picker-inner { padding-bottom: 0.75rem; }
-        .picker-field { padding: 0.25rem 0; font-size: 28px; }
-        .picker-keys { margin-top: 0.5rem; }
-        .picker-key { height: 44px; font-size: 22px; }
+        /* iPhone landscape only: the picker sheet sits at the
+           right edge (clear of the safe area) and a little
+           narrower, so the background clock stays visible
+           through its minutes while entering a time. The
+           backdrop dims less, like desktop, so those digits
+           stay readable. Portrait, iPad, and desktop keep
+           their current placement. */
+        .picker-overlay {
+          justify-content: flex-end;
+          padding-left: 1rem;
+          padding-right: calc(1rem + env(safe-area-inset-right, 0px));
+          background: rgba(0, 0, 0, 0.35);
+        }
+        /* Compact enough that steppers + display + tenkey +
+           actions fit the short landscape height. */
+        .picker-sheet {
+          max-width: 24rem;
+          padding-top: 0.5rem;
+        }
+        .picker-inner { padding-bottom: 0.625rem; }
+        .picker-step-row { margin-top: 0.25rem; }
+        .picker-step { height: 32px; font-size: 22px; }
+        .picker-display { margin-top: 0.25rem; }
+        .picker-seg {
+          padding: 0.125rem 0.375rem;
+          font-size: 28px;
+        }
+        .picker-colon { font-size: 22px; }
+        .picker-keys { margin-top: 0.5rem; gap: 0.3125rem; }
+        .picker-key { height: 36px; font-size: 20px; }
+        .picker-actions { margin-top: 0.5rem; }
+        .picker-cancel, .picker-done { height: 38px; font-size: 1rem; }
       }
 
       /* ---------- iPhone portrait: whole screen 40px lower ---------- */
@@ -893,6 +975,16 @@
          iPad, and desktop keep their current positions. */
       @media (orientation: portrait) and (max-width: 600px) {
         #mainView { padding-top: 40px; }
+      }
+
+      /* Shorter iPhone landscape heights (SE / mini): one step
+         more compact so the whole sheet still fits. */
+      @media (orientation: landscape) and (max-height: 400px) {
+        .picker-step { height: 28px; font-size: 20px; }
+        .picker-seg { font-size: 24px; }
+        .picker-colon { font-size: 19px; }
+        .picker-key { height: 32px; font-size: 18px; }
+        .picker-cancel, .picker-done { height: 34px; }
       }
 
       /* ---------- desktop (PC browser) layout ---------- */
@@ -1003,7 +1095,7 @@
         .settings-section { padding: 1.5rem; }
         #settingsClock { font-size: clamp(48px, 6vw, 84px); }
 
-        /* Time entry on desktop: the tenkey sheet is centred
+        /* Time entry on desktop: the picker sheet is centred
            horizontally with its top edge aligned to the top
            edge of the countdown frame (positionPicker() sets
            the overlay's top padding from the frame's measured
@@ -1020,6 +1112,10 @@
           max-width: 28rem;
           box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
         }
+        .picker-step { height: 40px; }
+        .picker-seg { font-size: 36px; }
+        .picker-key { height: 46px; }
+        .picker-cancel, .picker-done { height: 46px; }
       }
 
       /* Mouse hover feedback and a visible keyboard focus ring,
@@ -1037,11 +1133,15 @@
           background: #4a8cff;
           color: #fff;
         }
-        .offset-btn:hover, #resetOffsetBtn:hover, .picker-key:hover {
+        .offset-btn:hover, #resetOffsetBtn:hover, .picker-key:hover,
+        .picker-cancel:hover {
           background: #3d3d44;
         }
-        .picker-cancel:hover, .picker-done:hover { opacity: 0.7; }
-        .picker-done:disabled:hover { opacity: 0.3; }
+        .picker-step:hover { background: #409cff; }
+        .picker-seg:hover { background: #3d3d44; }
+        .picker-seg.active:hover { background: rgba(255, 255, 255, 0.2); }
+        .picker-done:hover { background: #409cff; }
+        .picker-done:disabled:hover { background: #0a84ff; }
         #backBtn:hover { opacity: 0.7; }
         button:focus-visible, .label-input:focus-visible {
           outline: 2px solid var(--accent);
@@ -1378,6 +1478,7 @@
       var mainViewEl = document.getElementById("mainView");
       var settingsViewEl = document.getElementById("settingsView");
       var clockEl = document.getElementById("clock");
+      var safeTopEl = document.querySelector(".safe-top");
       var offsetBadgeRowEl = document.getElementById("offsetBadgeRow");
       var offsetBadgeEl = document.getElementById("offsetBadge");
       var nextCardWrapEl = document.getElementById("nextCardWrap");
@@ -2624,35 +2725,65 @@
         updateScrollbar();
       }
 
-      /* ---------- tenkey time picker ---------- */
-      // Tenkey (numeric keypad) time entry in a bottom sheet: type
-      // 時・分・秒 as two digits each — entering 12 moves on to 分,
-      // 15 moves on to 秒, and the colons are automatic. A first
-      // digit that cannot be a tens digit (時 3–9, 分・秒 6–9)
-      // completes that field at once, so 9:30:00 is typed 9・30・00.
-      // Completing 秒 saves and closes after a beat. Tapping a
-      // field re-enters just that field; 完了 with 分・秒 still
-      // empty fills them with 00. No explanation under the tenkey.
+      /* ---------- time picker (+/- steppers + tenkey) ---------- */
+      // The sheet: 時・分・秒 labels, a row of + buttons, the
+      // selected time 時 : 分 : 秒, a row of - buttons, the tenkey
+      // below that, and キャンセル／完了 at the very bottom.
+      // Steppers and tenkey are linked: changing either updates
+      // the time display. Stepping loops within its own field —
+      // 時 23 -> 0 and 0 -> 23, 分・秒 59 -> 00 and 00 -> 59 —
+      // with no carry into the next field, and holding a +/-
+      // button repeats the step.
+      //
+      // Tenkey entry types 時・分・秒 as two digits each — entering
+      // 12 moves on to 分, 15 moves on to 秒, colons automatic. A
+      // first digit that cannot be a tens digit (時 3–9, 分・秒
+      // 6–9) completes that field at once, so 9:30:00 is typed
+      // 9・30・00. Tapping a display segment selects that field;
+      // 完了 with 分・秒 still empty fills them with 00. Every
+      // item — blank or already timed — opens with the current
+      // time's 時・分 already entered, 秒 as 00, and 時 selected.
+      // Nothing is saved until 完了, so cancelling (キャンセル,
+      // tapping outside, or Escape) leaves an already-entered
+      // time exactly as it was.
       var FIELD_LABELS = ["時", "分", "秒"];
       var FIELD_MAX_TENS = [2, 5, 5];
+      var FIELD_COUNTS = [24, 60, 60];
       var FIELD_PLACEHOLDERS = TIME_PLACEHOLDER.split(":");
       // While the picker is open, this re-aligns it (desktop
       // layout) when the countdown frame moves, e.g. the clock
       // gaining an hour digit. Null when no picker is open.
       var repositionPicker = null;
+      // How far the background clock is currently slid up to
+      // clear the picker sheet (0 when it is in its usual place,
+      // including whenever no picker is open).
+      var pickerClockShift = 0;
 
       function openPicker(cueId) {
         var cue = findCue(cueId);
         if (!cue) return;
         closePicker();
         pickerCueId = cueId;
-        var fields = cue.timeText ? cue.timeText.split(":") : ["", "", ""];
+        // If the clock is still sliding back from a picker that
+        // just closed, snap it to its usual place first, so the
+        // slide-up measurement below starts from the true
+        // position rather than mid-animation.
+        clockEl.style.transition = "none";
+        clockEl.style.transform = "";
+        pickerClockShift = 0;
+        void clockEl.offsetHeight;
+        clockEl.style.transition = "";
+        // The current time (correction included, as shown on the
+        // clock) with 時・分 already entered, 秒 as 00, and 時
+        // selected — for an already-timed item just as for a
+        // blank one.
+        var now = new Date(adjustedNowMs());
+        var fields = [pad2(now.getHours()), pad2(now.getMinutes()), "00"];
         var active = 0;
         // Whether the active field already holds a digit typed
         // since it became active. If not, the next digit replaces
-        // a prefilled value instead of appending to it.
+        // the current value instead of appending to it.
         var started = false;
-        var finishTimer = null;
 
         var root = document.getElementById("pickerRoot");
         var overlay = document.createElement("div");
@@ -2665,21 +2796,142 @@
         overlay.appendChild(sheet);
         root.appendChild(overlay);
 
+        /* ----- build the sheet once; updates below only touch
+           the display segments and the active highlights ----- */
+        var labelsHtml = "";
+        var plusHtml = "";
+        var displayHtml = "";
+        var minusHtml = "";
+        for (var f = 0; f < 3; f++) {
+          labelsHtml +=
+            '<p class="picker-step-label" data-step-label="' +
+            f +
+            '">' +
+            FIELD_LABELS[f] +
+            "</p>";
+          plusHtml +=
+            '<button type="button" class="num picker-step" data-step="' +
+            f +
+            ':1" aria-label="' +
+            FIELD_LABELS[f] +
+            'を1増やす">＋</button>';
+          if (f > 0) {
+            displayHtml +=
+              '<span class="num picker-colon" aria-hidden="true">:</span>';
+          }
+          displayHtml +=
+            '<button type="button" class="num picker-seg" data-seg="' +
+            f +
+            '" aria-label="' +
+            FIELD_LABELS[f] +
+            'を入力"></button>';
+          minusHtml +=
+            '<button type="button" class="num picker-step" data-step="' +
+            f +
+            ':-1" aria-label="' +
+            FIELD_LABELS[f] +
+            'を1減らす">−</button>';
+        }
+        var keysHtml = "";
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (digit) {
+          keysHtml +=
+            '<button type="button" class="num picker-key" data-digit="' +
+            digit +
+            '">' +
+            digit +
+            "</button>";
+        });
+        keysHtml +=
+          '<button type="button" class="num picker-key" data-double-zero>00</button>' +
+          '<button type="button" class="num picker-key" data-digit="0">0</button>' +
+          '<button type="button" class="num picker-key backspace" data-backspace aria-label="1文字消す">⌫</button>';
+        sheet.innerHTML =
+          '<div class="picker-inner">' +
+          '<div class="picker-step-labels">' +
+          labelsHtml +
+          "</div>" +
+          '<div class="picker-step-row">' +
+          plusHtml +
+          "</div>" +
+          '<div class="picker-display">' +
+          displayHtml +
+          "</div>" +
+          '<div class="picker-step-row">' +
+          minusHtml +
+          "</div>" +
+          '<div class="picker-keys">' +
+          keysHtml +
+          "</div>" +
+          '<div class="picker-actions">' +
+          '<button type="button" class="picker-cancel" data-cancel>キャンセル</button>' +
+          '<button type="button" class="picker-done" data-done>完了</button>' +
+          "</div></div>" +
+          '<div class="picker-safe"></div>';
+
+        var segEls = sheet.querySelectorAll("[data-seg]");
+        var labelEls = sheet.querySelectorAll("[data-step-label]");
+        var stepEls = sheet.querySelectorAll("[data-step]");
+        var doneBtn = sheet.querySelector("[data-done]");
+        // Long-press repeat for the +/- buttons: one step on
+        // press, then, after a short hold, steps repeat until
+        // the button is released.
+        var repeatDelayTimer = null;
+        var repeatTimer = null;
+        function stopRepeat() {
+          if (repeatDelayTimer) window.clearTimeout(repeatDelayTimer);
+          if (repeatTimer) window.clearInterval(repeatTimer);
+          repeatDelayTimer = null;
+          repeatTimer = null;
+        }
+
         function canDone() {
           return (fields[0] || "").length === 2;
         }
-        function finish(nextFields) {
+        // Refresh the value display, active highlights, and the
+        // 完了 button from the current state.
+        function update() {
+          for (var i = 0; i < 3; i++) {
+            var field = fields[i] || "";
+            var inner;
+            if (field === "") {
+              inner =
+                '<span class="dim">' + FIELD_PLACEHOLDERS[i] + "</span>";
+            } else if (field.length === 1) {
+              inner =
+                field +
+                '<span class="dim">' +
+                FIELD_PLACEHOLDERS[i].slice(1) +
+                "</span>";
+            } else {
+              inner = field;
+            }
+            segEls[i].innerHTML = inner;
+            segEls[i].classList.toggle("active", active === i);
+            segEls[i].setAttribute(
+              "aria-pressed",
+              active === i ? "true" : "false"
+            );
+            labelEls[i].classList.toggle("active", active === i);
+          }
+          stepEls.forEach(function (btn) {
+            var col = Number(btn.getAttribute("data-step").split(":")[0]);
+            btn.classList.toggle("active", active === col);
+          });
+          doneBtn.disabled = !canDone();
+        }
+
+        function finish() {
           var value = function (field) {
             return Number(
               field === "" ? "00" : field.length === 1 ? field + "0" : field
             );
           };
           var picked =
-            pad2(value(nextFields[0] || "")) +
+            pad2(value(fields[0] || "")) +
             ":" +
-            pad2(value(nextFields[1] || "")) +
+            pad2(value(fields[1] || "")) +
             ":" +
-            pad2(value(nextFields[2] || ""));
+            pad2(value(fields[2] || ""));
           var current = findCue(cueId);
           var entry = rowEls[cueId];
           var label = entry
@@ -2692,90 +2944,90 @@
             commitRow(current, picked, label);
           }
         }
-        // The active field is complete: move to the next one, or —
-        // after 秒 — show the finished time for a beat, then save
-        // and close.
-        function advance(nextFields) {
-          fields = nextFields;
+        // A field just completed by the tenkey: move on to the
+        // next field (秒 stays selected, ready for 完了 or
+        // correction).
+        function advance() {
           started = false;
-          if (active < 2) {
-            active = active + 1;
-            render();
-          } else {
-            render();
-            finishTimer = window.setTimeout(function () {
-              finish(nextFields);
-            }, 280);
-          }
+          if (active < 2) active = active + 1;
+          update();
         }
         function pressDigit(digit) {
-          if (finishTimer) return;
           var base = started ? fields[active] || "" : "";
-          var next = fields.slice();
           if (base.length === 0) {
             if (digit > FIELD_MAX_TENS[active]) {
-              next[active] = pad2(digit);
-              advance(next);
+              fields[active] = pad2(digit);
+              advance();
             } else {
-              next[active] = String(digit);
-              fields = next;
+              fields[active] = String(digit);
               started = true;
-              render();
+              update();
             }
             return;
           }
           // Second digit; 時 "2" can only be followed by 0–3, so a
           // larger digit is not accepted and the field stays open.
           if (active === 0 && base === "2" && digit > 3) return;
-          next[active] = base + digit;
-          advance(next);
+          fields[active] = base + digit;
+          advance();
         }
         function pressDoubleZero() {
-          if (finishTimer) return;
           if (started && (fields[active] || "").length === 1) {
             pressDigit(0);
             return;
           }
-          var next = fields.slice();
-          next[active] = "00";
-          advance(next);
+          fields[active] = "00";
+          advance();
         }
         function pressBackspace() {
-          var next = fields.slice();
-          if (finishTimer) {
-            // Undo the pending auto-save and reopen 秒 for
-            // correction.
-            window.clearTimeout(finishTimer);
-            finishTimer = null;
-            next[2] = (next[2] || "").slice(0, 1);
-            fields = next;
-            active = 2;
-            started = true;
-            render();
-            return;
-          }
           if (started && (fields[active] || "").length === 1) {
-            next[active] = "";
-            fields = next;
+            fields[active] = "";
             started = false;
           } else if (active > 0) {
             var prev = active - 1;
-            next[prev] = (next[prev] || "").slice(0, 1);
-            fields = next;
+            fields[prev] = (fields[prev] || "").slice(0, 1);
             active = prev;
-            started = (next[prev] || "").length === 1;
+            started = (fields[prev] || "").length === 1;
           } else {
-            next[0] = "";
-            fields = next;
+            fields[0] = "";
             started = false;
           }
-          render();
+          update();
         }
         function selectField(index) {
-          if (finishTimer) return;
           active = index;
           started = false;
-          render();
+          update();
+        }
+        // A +/- step: selects that column's field and moves it
+        // by one, looping within the field — 時 23 -> 0 and
+        // 0 -> 23, 分・秒 59 -> 00 and 00 -> 59 — never carrying
+        // into the neighbouring field. A half-typed field steps
+        // from its tens digit (an empty one from 00).
+        function stepField(col, delta) {
+          var field = fields[col] || "";
+          var current =
+            field.length === 2
+              ? Number(field)
+              : field.length === 1
+                ? Number(field) * 10
+                : 0;
+          var count = FIELD_COUNTS[col];
+          var next = (((current + delta) % count) + count) % count;
+          fields[col] = pad2(next);
+          active = col;
+          started = false;
+          update();
+        }
+        function startRepeat(col, delta) {
+          stopRepeat();
+          stepField(col, delta);
+          repeatDelayTimer = window.setTimeout(function () {
+            repeatDelayTimer = null;
+            repeatTimer = window.setInterval(function () {
+              stepField(col, delta);
+            }, 70);
+          }, 380);
         }
         function onKey(event) {
           if (event.key === "Escape") closePicker();
@@ -2783,8 +3035,25 @@
           else if (event.key === "Backspace") {
             event.preventDefault();
             pressBackspace();
-          } else if (event.key === "Enter" && canDone() && !finishTimer) {
-            finish(fields);
+          } else if (event.key === "Enter" && canDone()) {
+            finish();
+          } else if (event.key === "ArrowLeft" && active > 0) {
+            event.preventDefault();
+            selectField(active - 1);
+          } else if (event.key === "ArrowRight" && active < 2) {
+            event.preventDefault();
+            selectField(active + 1);
+          } else if (
+            event.key === "ArrowUp" ||
+            event.key === "ArrowDown" ||
+            event.key === "+" ||
+            event.key === "-"
+          ) {
+            event.preventDefault();
+            stepField(
+              active,
+              event.key === "ArrowUp" || event.key === "+" ? 1 : -1
+            );
           }
         }
         // Desktop layout: the sheet's top edge lines up with the
@@ -2802,10 +3071,45 @@
           var card = nextCardWrapEl.querySelector(".next-card");
           if (!desktop || !card) {
             overlay.style.paddingTop = "";
-            return;
+          } else {
+            overlay.style.paddingTop =
+              Math.max(0, card.getBoundingClientRect().top) + "px";
           }
-          overlay.style.paddingTop =
-            Math.max(0, card.getBoundingClientRect().top) + "px";
+          slideClockAboveSheet();
+        }
+        // Only while entering a time: the background current
+        // time slides up just enough that its digits clear the
+        // sheet's top edge, so the tenkey never hides it. On a
+        // screen tall enough that the clock already clears the
+        // sheet (desktop, where the sheet starts at the frame
+        // below the clock) it does not move at all. The slide
+        // is capped at the safe-area top, so on a short screen
+        // the clock rises as far as it can without sliding
+        // under the notch. Closing the picker clears the
+        // transform and the clock slides back down.
+        function slideClockAboveSheet() {
+          if (!clockEl.textContent) return;
+          var range = document.createRange();
+          range.selectNodeContents(clockEl);
+          var rect = range.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          // The measured rect includes any slide already
+          // applied; adding it back gives the clock's usual
+          // position, which is what the needed slide is
+          // worked out from.
+          var naturalTop = rect.top + pickerClockShift;
+          var naturalBottom = rect.bottom + pickerClockShift;
+          var sheetTop = sheet.getBoundingClientRect().top;
+          var needed = naturalBottom + 12 - sheetTop;
+          var maxShift = Math.max(
+            0,
+            naturalTop - ((safeTopEl ? safeTopEl.offsetHeight : 0) + 6)
+          );
+          var shift = Math.min(Math.max(0, needed), maxShift);
+          if (Math.abs(shift - pickerClockShift) < 0.5) return;
+          pickerClockShift = shift;
+          clockEl.style.transform =
+            shift > 0 ? "translateY(" + -shift + "px)" : "";
         }
         function onPickerResize() {
           // After the global resize handler's animation frame,
@@ -2822,115 +3126,67 @@
           e.stopPropagation();
         });
 
-        function fieldHtml(index) {
-          var field = fields[index] || "";
-          var inner;
-          if (field === "") {
-            inner =
-              '<span class="dim">' + FIELD_PLACEHOLDERS[index] + "</span>";
-          } else if (field.length === 1) {
-            inner =
-              field +
-              '<span class="dim">' +
-              FIELD_PLACEHOLDERS[index].slice(1) +
-              "</span>";
-          } else {
-            inner = field;
-          }
-          return (
-            '<div class="picker-field-group">' +
-            (index > 0
-              ? '<span class="num picker-colon" aria-hidden="true">:</span>'
-              : "") +
-            '<div class="picker-field-wrap">' +
-            '<p class="picker-field-label">' +
-            FIELD_LABELS[index] +
-            "</p>" +
-            '<button type="button" class="num picker-field' +
-            (active === index ? " active" : "") +
-            '" data-field="' +
-            index +
-            '" aria-label="' +
-            FIELD_LABELS[index] +
-            'を入力" aria-pressed="' +
-            (active === index) +
-            '">' +
-            inner +
-            "</button></div></div>"
+        segEls.forEach(function (btn, index) {
+          btn.addEventListener("click", function () {
+            selectField(index);
+          });
+        });
+        stepEls.forEach(function (btn) {
+          var parts = btn.getAttribute("data-step").split(":");
+          var col = Number(parts[0]);
+          var delta = Number(parts[1]);
+          btn.addEventListener("pointerdown", function (e) {
+            e.preventDefault();
+            startRepeat(col, delta);
+          });
+          ["pointerup", "pointercancel", "pointerleave"].forEach(
+            function (type) {
+              btn.addEventListener(type, stopRepeat);
+            }
           );
-        }
+          btn.addEventListener("contextmenu", function (e) {
+            e.preventDefault();
+          });
+          // Keyboard activation (Enter / Space) arrives as a
+          // click with no pointer behind it; a pointer click
+          // already stepped on pointerdown.
+          btn.addEventListener("click", function (e) {
+            if (e.detail === 0) stepField(col, delta);
+          });
+        });
+        window.addEventListener("pointerup", stopRepeat);
+        window.addEventListener("blur", stopRepeat);
+        sheet.querySelectorAll("[data-digit]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            pressDigit(Number(btn.getAttribute("data-digit")));
+          });
+        });
+        sheet
+          .querySelector("[data-double-zero]")
+          .addEventListener("click", pressDoubleZero);
+        sheet
+          .querySelector("[data-backspace]")
+          .addEventListener("click", pressBackspace);
+        sheet
+          .querySelector("[data-cancel]")
+          .addEventListener("click", closePicker);
+        doneBtn.addEventListener("click", finish);
 
-        function render() {
-          var current = findCue(cueId);
-          var title = current && current.label ? current.label : "時刻を設定";
-          var keysHtml = "";
-          [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (digit) {
-            keysHtml +=
-              '<button type="button" class="num picker-key" data-digit="' +
-              digit +
-              '">' +
-              digit +
-              "</button>";
-          });
-          keysHtml +=
-            '<button type="button" class="num picker-key" data-double-zero>00</button>' +
-            '<button type="button" class="num picker-key" data-digit="0">0</button>' +
-            '<button type="button" class="num picker-key backspace" data-backspace aria-label="1文字消す">⌫</button>';
-          sheet.innerHTML =
-            '<div class="picker-inner">' +
-            '<div class="picker-head">' +
-            '<button type="button" class="picker-cancel" data-cancel>キャンセル</button>' +
-            '<p class="picker-title">' +
-            escapeHtml(title) +
-            "</p>" +
-            '<button type="button" class="picker-done" data-done' +
-            (canDone() ? "" : " disabled") +
-            ">完了</button>" +
-            "</div>" +
-            '<div class="picker-fields">' +
-            fieldHtml(0) +
-            fieldHtml(1) +
-            fieldHtml(2) +
-            "</div>" +
-            '<div class="picker-keys">' +
-            keysHtml +
-            "</div></div>" +
-            '<div class="picker-safe"></div>';
-          sheet
-            .querySelector("[data-cancel]")
-            .addEventListener("click", closePicker);
-          sheet
-            .querySelector("[data-done]")
-            .addEventListener("click", function () {
-              finish(fields);
-            });
-          sheet.querySelectorAll("[data-field]").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-              selectField(Number(btn.getAttribute("data-field")));
-            });
-          });
-          sheet.querySelectorAll("[data-digit]").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-              pressDigit(Number(btn.getAttribute("data-digit")));
-            });
-          });
-          sheet
-            .querySelector("[data-double-zero]")
-            .addEventListener("click", pressDoubleZero);
-          sheet
-            .querySelector("[data-backspace]")
-            .addEventListener("click", pressBackspace);
-        }
-        render();
+        update();
         positionPicker();
 
         pickerCleanup = function () {
+          stopRepeat();
           window.removeEventListener("keydown", onKey);
           window.removeEventListener("resize", onPickerResize);
+          window.removeEventListener("pointerup", stopRepeat);
+          window.removeEventListener("blur", stopRepeat);
           if (repositionPicker === positionPicker) {
             repositionPicker = null;
           }
-          if (finishTimer) window.clearTimeout(finishTimer);
+          // The clock slides back to its usual place.
+          pickerClockShift = 0;
+          clockEl.style.transform = "";
           overlay.remove();
         };
       }
