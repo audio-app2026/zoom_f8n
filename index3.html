@@ -169,7 +169,10 @@
            slides it back. A transform, so the countdown frame
            and the list below never move. In iPhone landscape
            the clock does not slide at all: it stays in its
-           usual place beside the sheet. */
+           usual place and instead shrinks (a scale transform,
+           around its centre) just enough that the whole current
+           time clears the sheet's left edge, and grows back to
+           its usual size when the picker closes. */
         transition: transform 0.35s ease;
       }
 
@@ -714,8 +717,8 @@
         /* Dimmed only lightly, as on desktop and in iPhone
            landscape, so the current time — slid up clear of the
            sheet while entering a time, except in iPhone
-           landscape where it stays in place — stays readable
-           behind the backdrop. */
+           landscape where it stays in place and shrinks clear
+           of the sheet — stays readable behind the backdrop. */
         background: rgba(0, 0, 0, 0.35);
       }
       .picker-sheet {
@@ -938,8 +941,9 @@
 
         /* iPhone landscape only: the picker sheet sits at the
            right edge (clear of the safe area) and a little
-           narrower, so the background clock stays visible
-           through its minutes while entering a time. The
+           narrower, and while entering a time the background
+           clock shrinks in place just enough that the whole
+           current time clears the sheet's left edge. The
            backdrop dims less, like desktop, so those digits
            stay readable. Portrait, iPad, and desktop keep
            their current placement. */
@@ -1620,6 +1624,21 @@
       // larger size; portrait is wide enough that the widest
       // time already fits and nothing changes there.
       var clockFitKey = "";
+      // The clock's current transform scale: below 1 only while
+      // it is shrunk clear of the picker sheet in iPhone
+      // landscape (or animating back from that shrink). The
+      // slide-up transform is a pure translation, so its scale
+      // reads as 1. Measured text widths and right edges come
+      // back scaled, so anything that needs the clock's usual
+      // size divides the scale back out.
+      function clockTransformScale() {
+        var transform = getComputedStyle(clockEl).transform;
+        if (!transform || transform === "none") return 1;
+        var match = transform.match(/^matrix\(([^)]+)\)$/);
+        if (!match) return 1;
+        var scale = parseFloat(match[1].split(",")[0]);
+        return isFinite(scale) && scale > 0 ? scale : 1;
+      }
       function measureClockText(text) {
         clockEl.textContent = text;
         var range = document.createRange();
@@ -1679,8 +1698,14 @@
         // Swapping the text and measuring synchronously, then
         // putting the shown time back before anything paints,
         // so the widest-time measurement never flashes on
-        // screen.
-        var textWidth = measureClockText(widestClockText(hourDigits));
+        // screen. The width is unscaled first: while the clock
+        // is shrunk clear of the picker sheet its measured
+        // width is the shrunk one, and fitting against that
+        // would drop the size cap and leave the clock too
+        // large once the picker closes.
+        var textWidth =
+          measureClockText(widestClockText(hourDigits)) /
+          clockTransformScale();
         clockEl.textContent = shownText;
         var available = clockEl.clientWidth - 8;
         if (textWidth <= available || textWidth <= 0) return;
@@ -1743,7 +1768,20 @@
         ).matches
           ? 30
           : 0;
-        var shift = clockRect.right - frameInset - remainingRect.right - 10;
+        // While the clock is shrunk clear of the picker sheet
+        // in iPhone landscape, align to where its right edge
+        // sits at its usual size, so the countdown below does
+        // not follow the shrink (or the grow-back on close).
+        // The shrink is around the clock's centre, which does
+        // not move, so the usual right edge is the centre plus
+        // half the unscaled width.
+        var clockScale = clockTransformScale();
+        var clockRight =
+          clockScale < 1
+            ? (clockRect.left + clockRect.right) / 2 +
+              clockRect.width / 2 / clockScale
+            : clockRect.right;
+        var shift = clockRight - frameInset - remainingRect.right - 10;
         if (isFinite(shift) && Math.abs(shift) > 0.01) {
           el.style.transform = "translateX(" + shift + "px)";
         }
@@ -2761,19 +2799,31 @@
       // clear the picker sheet (0 when it is in its usual place,
       // including whenever no picker is open).
       var pickerClockShift = 0;
+      // In iPhone landscape the clock does not slide; instead
+      // it is scaled down in place to clear the sheet. This is
+      // the scale currently applied (1 = usual size, including
+      // whenever no picker is open), and the key the scale was
+      // worked out for, so it is only recomputed when the
+      // sheet, the clock column, or the hour's digit count
+      // actually changes — never as the seconds tick by.
+      var pickerClockScale = 1;
+      var pickerClockShrinkKey = "";
 
       function openPicker(cueId) {
         var cue = findCue(cueId);
         if (!cue) return;
         closePicker();
         pickerCueId = cueId;
-        // If the clock is still sliding back from a picker that
-        // just closed, snap it to its usual place first, so the
-        // slide-up measurement below starts from the true
+        // If the clock is still sliding back (or growing back
+        // from its iPhone-landscape shrink) from a picker that
+        // just closed, snap it to its usual place and size
+        // first, so the measurement below starts from the true
         // position rather than mid-animation.
         clockEl.style.transition = "none";
         clockEl.style.transform = "";
         pickerClockShift = 0;
+        pickerClockScale = 1;
+        pickerClockShrinkKey = "";
         void clockEl.offsetHeight;
         clockEl.style.transition = "";
         // The current time (correction included, as shown on the
@@ -3091,20 +3141,98 @@
         // under the notch. Closing the picker clears the
         // transform and the clock slides back down.
         // iPhone landscape is the exception: the clock never
-        // slides there, staying in its usual place beside the
-        // sheet (which already leaves the time visible through
-        // its minutes). Rotating into landscape with the picker
-        // open returns a slid-up clock to that usual place.
+        // slides there. It stays in its usual place and
+        // instead shrinks in place — scaled around its centre,
+        // which does not move — just enough that the whole
+        // current time clears the sheet's left edge, so the
+        // tenkey never covers any of it. Closing the picker
+        // clears the transform and the clock grows back to its
+        // usual size. Rotating into landscape with the picker
+        // open returns a slid-up clock to its usual place and
+        // shrinks it; rotating back out restores its size and
+        // slides it up instead.
+        function shrinkClockClearOfSheet() {
+          if (!clockEl.textContent) return;
+          var sheetLeft = sheet.getBoundingClientRect().left;
+          var hourDigits = clockEl.textContent.split(":")[0].length;
+          var baseSize = parseFloat(getComputedStyle(clockEl).fontSize);
+          // The scale only depends on the sheet's left edge,
+          // the clock column, the clock's usual size, and
+          // whether the hour has one digit or two — not on the
+          // exact time — so it stays put while the seconds
+          // tick by, and the shrink never restarts.
+          var key =
+            hourDigits + "|" + window.innerWidth + "x" +
+            window.innerHeight + "|" + Math.round(sheetLeft) +
+            "|" + clockEl.clientWidth + "|" + baseSize;
+          if (key === pickerClockShrinkKey) return;
+          pickerClockShrinkKey = key;
+          // Sized from the widest time that can be shown with
+          // this many hour digits, like fitClockSize(), so the
+          // shrunk clock clears the sheet at every second, not
+          // just the one on screen when the picker opened. The
+          // measured width is unscaled first, in case a shrink
+          // is already applied (a resize, or the hour gaining
+          // or losing a digit, while the picker is open).
+          var shownText = clockEl.textContent;
+          var widestWidth =
+            measureClockText(widestClockText(hourDigits)) /
+            clockTransformScale();
+          clockEl.textContent = shownText;
+          if (!(widestWidth > 0)) return;
+          // The clock text is centred in its column and the
+          // scale is around that centre, so the widest text
+          // that fits is twice the distance from the centre
+          // to the sheet's left edge, less a small clearance.
+          // The element's own rect is scaled too, but its
+          // centre is the same either way.
+          var clockRect = clockEl.getBoundingClientRect();
+          var centerX = (clockRect.left + clockRect.right) / 2;
+          var maxWidth = 2 * (sheetLeft - 12 - centerX);
+          var scale = Math.min(1, maxWidth / widestWidth);
+          // On a screen so narrow that the sheet reaches the
+          // clock's centre, no centred size can clear it;
+          // shrink as far as stays readable rather than
+          // vanishing.
+          scale = Math.max(0.25, scale);
+          pickerClockScale = scale;
+          // Always assigned, even when the scale is unchanged:
+          // rotating into landscape may have left a slide-up
+          // transform in place that this has to replace.
+          // Reassigning the same scale does not restart the
+          // transition.
+          clockEl.style.transform =
+            scale < 1 ? "scale(" + scale + ")" : "";
+        }
         function slideClockAboveSheet() {
           var iphoneLandscape = window.matchMedia(
             "(orientation: landscape) and (max-height: 600px)"
           ).matches;
           if (iphoneLandscape) {
-            if (pickerClockShift !== 0 || clockEl.style.transform) {
+            if (pickerClockShift !== 0) {
+              // Rotated into landscape with the clock slid
+              // up: forget the slide and force the shrink to
+              // be worked out again, so its scale transform
+              // replaces the slide and the clock returns to
+              // its usual place as it shrinks.
               pickerClockShift = 0;
-              clockEl.style.transform = "";
+              pickerClockShrinkKey = "";
             }
+            shrinkClockClearOfSheet();
             return;
+          }
+          if (pickerClockScale !== 1) {
+            // Rotated out of iPhone landscape with the clock
+            // shrunk: snap it back to its usual size before
+            // measuring for the slide, so the slide is worked
+            // out from the true position rather than
+            // mid-shrink. The slide itself still animates.
+            clockEl.style.transition = "none";
+            clockEl.style.transform = "";
+            pickerClockScale = 1;
+            pickerClockShrinkKey = "";
+            void clockEl.offsetHeight;
+            clockEl.style.transition = "";
           }
           if (!clockEl.textContent) return;
           var range = document.createRange();
@@ -3202,8 +3330,11 @@
           if (repositionPicker === positionPicker) {
             repositionPicker = null;
           }
-          // The clock slides back to its usual place.
+          // The clock slides back to its usual place — or, in
+          // iPhone landscape, grows back to its usual size.
           pickerClockShift = 0;
+          pickerClockScale = 1;
+          pickerClockShrinkKey = "";
           clockEl.style.transform = "";
           overlay.remove();
         };
