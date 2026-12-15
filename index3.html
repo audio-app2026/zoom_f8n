@@ -1002,7 +1002,25 @@
         .settings-header { grid-column: span 2; }
         .settings-section { padding: 1.5rem; }
         #settingsClock { font-size: clamp(48px, 6vw, 84px); }
-        .picker-sheet { max-width: 28rem; }
+
+        /* Time entry on desktop: the tenkey sheet sits at the
+           bottom centre instead of screen centre, and the
+           backdrop dims less, so the current time behind it
+           stays visible and readable while entering a time.
+           Phones and iPad keep their current placement. */
+        .picker-overlay {
+          align-items: flex-end;
+          padding: 0 1rem
+            calc(
+              max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) +
+                1.5rem
+            );
+          background: rgba(0, 0, 0, 0.35);
+        }
+        .picker-sheet {
+          max-width: 28rem;
+          box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+        }
       }
 
       /* Mouse hover feedback and a visible keyboard focus ring,
