@@ -60,8 +60,20 @@
       }
       /* iPhone landscape: the clock/countdown column is about half
          the width, so the big digits are sized to that column and
-         to the short height. */
-      @media (orientation: landscape) and (max-height: 600px) {
+         to the short height. The width range is part of the test,
+         not just orientation + height: opening the keyboard in
+         portrait shrinks the viewport height below the width, so
+         orientation alone flips to "landscape" and the whole
+         screen used to collapse into the two-column layout
+         (clock squeezed left, list squeezed right). A real
+         iPhone in landscape is 667–956px wide, so requiring
+         640–1023px keeps portrait-with-keyboard in the portrait
+         layout, and likewise keeps iPad landscape (1024px and
+         up) in its stacked layout when its keyboard shrinks the
+         height into this band. The JavaScript matchMedia tests
+         for this layout carry the same width range. */
+      @media (orientation: landscape) and (max-height: 600px) and
+        (min-width: 640px) and (max-width: 1023px) {
         :root {
           --big-time-size: clamp(44px, min(12.5vw, 26dvh), 120px);
           --big-time-size: clamp(44px, min(12.5vw, 26svh), 120px);
@@ -891,7 +903,8 @@
       }
 
       /* ---------- iPhone landscape: two columns ---------- */
-      @media (orientation: landscape) and (max-height: 600px) {
+      @media (orientation: landscape) and (max-height: 600px) and
+        (min-width: 640px) and (max-width: 1023px) {
         #mainView {
           display: grid;
           max-width: none;
@@ -995,14 +1008,20 @@
          all move down 40px, and on a shorter screen the list card
          (the one flexible part) absorbs the 40px instead of the
          add row being pushed off the bottom edge. Landscape,
-         iPad, and desktop keep their current positions. */
-      @media (orientation: portrait) and (max-width: 600px) {
+         iPad, and desktop keep their current positions. Width
+         alone decides, with no orientation condition: the
+         keyboard shrinking the portrait viewport flips the
+         reported orientation to landscape, which must not take
+         this offset away mid-edit (real iPhone landscape is
+         wider than 600px, so it is unaffected). */
+      @media (max-width: 600px) {
         #mainView { padding-top: 40px; }
       }
 
       /* Shorter iPhone landscape heights (SE / mini): one step
          more compact so the whole sheet still fits. */
-      @media (orientation: landscape) and (max-height: 400px) {
+      @media (orientation: landscape) and (max-height: 400px) and
+        (min-width: 640px) and (max-width: 1023px) {
         .picker-step { height: 28px; font-size: 20px; }
         .picker-seg { font-size: 24px; }
         .picker-colon { font-size: 19px; }
@@ -1016,9 +1035,11 @@
          clock and countdown frame large on the left, the event
          list as a full-height column on the right showing as
          many rows as fit. The hover/pointer conditions keep
-         iPad (touch-first) on its current stacked layout, and
-         the height condition leaves short windows to the
-         two-column iPhone-landscape rules above. A narrow PC
+         iPad (touch-first) on its current stacked layout. A
+         short window keeps the stacked layout too (the
+         two-column rules above are width-capped to real iPhone
+         landscape, so a keyboard-shrunk iPad or a short PC
+         window never falls into them). A narrow PC
          window keeps the stacked layout, centred. */
       @media (min-width: 1024px) and (min-height: 601px) and
         (hover: hover) and (pointer: fine) {
@@ -1693,8 +1714,16 @@
       }
       function fitClockSize() {
         if (!clockEl.textContent) return;
+        // While an event name is being edited the big-digit
+        // size is pinned (lockLayoutForLabelEdit); refitting
+        // here would remove that pin — the keyboard shrinking
+        // the viewport changes the fit key, so this runs on the
+        // next tick — and the digits and frame would resize
+        // mid-edit. The unlock refits once editing ends.
+        if (typeof editLayoutLock !== "undefined" && editLayoutLock) return;
         var landscape = window.matchMedia(
-          "(orientation: landscape) and (max-height: 600px)"
+          "(orientation: landscape) and (max-height: 600px) and " +
+            "(min-width: 640px) and (max-width: 1023px)"
         ).matches;
         var hourDigits = clockEl.textContent.split(":")[0].length;
         // The size only depends on the orientation, the column
@@ -1783,7 +1812,8 @@
           }
         }
         var frameInset = window.matchMedia(
-          "(orientation: landscape) and (max-height: 600px)"
+          "(orientation: landscape) and (max-height: 600px) and " +
+            "(min-width: 640px) and (max-width: 1023px)"
         ).matches
           ? 30
           : 0;
@@ -1979,8 +2009,14 @@
          pin the page height and the big-digit size to the exact
          pixels they had the moment editing started; the browser
          pans to the focused row over an unchanged layout. The
-         pin is released once editing ends and the viewport has
-         grown back, so the restore is invisible. */
+         pin is taken on pointerdown, before focus: in the
+         webview that showed the breakage the viewport had
+         already shrunk by the time the focus event arrived, so
+         a pin taken there faithfully preserved the shrunken
+         height. If the touch turns into a list scroll and no
+         label ever takes focus, the pin is dropped again below.
+         The pin is released once editing ends and the viewport
+         has grown back, so the restore is invisible. */
       var editLayoutLock = null;
       var editLayoutUnlockTimer = null;
       function lockLayoutForLabelEdit() {
@@ -2000,6 +2036,25 @@
           getComputedStyle(clockEl).fontSize
         );
         appEl.style.height = appHeight + "px";
+        // Taken on pointerdown (see above): if no label has
+        // taken focus shortly after — the touch became a list
+        // scroll instead of an edit — drop the pin so the
+        // layout is not frozen at this size. A real tap focuses
+        // the label well within this window, before the
+        // keyboard finishes opening.
+        var thisLock = editLayoutLock;
+        window.setTimeout(function () {
+          if (editLayoutLock !== thisLock) return;
+          var active = document.activeElement;
+          if (
+            active &&
+            active.classList &&
+            active.classList.contains("label-input")
+          ) {
+            return;
+          }
+          unlockLayoutAfterLabelEdit();
+        }, 700);
       }
       function unlockLayoutAfterLabelEdit() {
         if (editLayoutUnlockTimer) {
@@ -2419,6 +2474,11 @@
         );
 
         /* in-place editing */
+        // Pin the layout on pointerdown, before focus and the
+        // keyboard: by the focus event some webviews have
+        // already shrunk the viewport, and pinning then would
+        // preserve the shrunken height (see lockLayoutForLabelEdit).
+        labelInput.addEventListener("pointerdown", lockLayoutForLabelEdit);
         labelInput.addEventListener("focus", lockLayoutForLabelEdit);
         labelInput.addEventListener(
           "blur",
@@ -3241,7 +3301,8 @@
         }
         function slideClockAboveSheet() {
           var iphoneLandscape = window.matchMedia(
-            "(orientation: landscape) and (max-height: 600px)"
+            "(orientation: landscape) and (max-height: 600px) and " +
+            "(min-width: 640px) and (max-width: 1023px)"
           ).matches;
           if (iphoneLandscape) {
             if (pickerClockShift !== 0) {
