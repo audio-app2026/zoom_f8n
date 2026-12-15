@@ -799,7 +799,15 @@
           grid-template-rows: minmax(0, 1fr) auto;
           column-gap: 1rem;
         }
-        .left-col { min-height: 0; justify-content: center; }
+        /* iPhone landscape only: the clock and the countdown
+           frame sit a little lower than centred. The transform
+           moves the whole left column without changing its size
+           or the event list beside it. */
+        .left-col {
+          min-height: 0;
+          justify-content: center;
+          transform: translateY(16px);
+        }
         .offset-badge-row { padding-top: 0; padding-bottom: 0.5rem; }
         #clock { padding-top: 0; }
         /* iPhone landscape only (this whole block): the countdown
