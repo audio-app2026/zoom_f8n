@@ -1310,6 +1310,10 @@
       // spilling past its right border. A long remaining time
       // (with hours) that no longer fits the narrower frame
       // shrinks just enough to stay inside it.
+      // On top of that, in both portrait and landscape the
+      // digits sit a further 10px to the left. The final
+      // 10-seconds display is centred separately and does not
+      // get this shift.
       function alignRemaining() {
         var el = nextCardWrapEl.querySelector(".remaining");
         if (!el || !clockEl.textContent) return;
@@ -1341,7 +1345,7 @@
         ).matches
           ? 30
           : 0;
-        var shift = clockRect.right - frameInset - remainingRect.right;
+        var shift = clockRect.right - frameInset - remainingRect.right - 10;
         if (isFinite(shift) && Math.abs(shift) > 0.01) {
           el.style.transform = "translateX(" + shift + "px)";
         }
