@@ -531,13 +531,19 @@
          they were; it moves with the row when swiped. The
          row's own opaque background stays underneath, so the
          sticky NEXT row still hides rows scrolling beneath
-         it. */
+         it. The corner radius is the list card's 24px radius
+         minus the 2px inset, so when the NEXT row sits at the
+         top of the list (first row, or stuck there while
+         scrolling) the outline's arc is concentric with the
+         card's corner — a uniform 2px inside it all the way
+         round, never poking past the card edge and getting
+         clipped into a tapering hairline at the diagonal. */
       .row-content.is-next::before {
         content: "";
         position: absolute;
         inset: 2px;
         border: 2px solid var(--green);
-        border-radius: 14px;
+        border-radius: 22px;
         background: rgba(48, 209, 88, 0.09);
         pointer-events: none;
       }
