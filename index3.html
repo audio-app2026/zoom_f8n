@@ -31,8 +31,11 @@
         --orange: #ff9500;
         --red: #ff3b30;
         --green: #30d158;
-        /* The current time and the normal countdown share this
-           size. The stylesheet value is only the starting point:
+        /* The current time uses this size, and the countdown
+           before the final 10 seconds is scaled from it in
+           alignRemaining() (enlarged like the 59…11-second
+           display, or shrunk when it has many digits). The
+           stylesheet value is only the starting point:
            fitClockSize() then measures the widest time that can
            be shown (a two-digit hour, 23:59:59) and grows the
            size until that text fills the clock column — only a
@@ -233,16 +236,22 @@
         background: #101012;
         height: calc(var(--next-card-height) + var(--next-card-extra));
       }
+      /* The NEXT header row (NEXT badge + time + event name) is
+         pinned to the very top of the frame in every state —
+         normal (including the enlarged 59…11 seconds), the final 10…1, and
+         CUE — at exactly the position the final-countdown state
+         has always used, so it never moves as the remaining
+         time changes. Both card states therefore share the
+         same padding, and the header itself carries the same
+         side padding the final state used to add around it.
+         The remaining-time digits keep the position they had
+         when the header sat lower (see .remaining's margin),
+         so only the header row moves and grows. */
       .next-card.normal {
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        /* The extra bottom padding keeps the content box the
-           original height, so the header and remaining time keep
-           their exact positions. The idle title overrides the
-           bottom padding below so it centres on the frame
-           itself, extra bottom space included. */
-        padding: 1.25rem 1.25rem calc(1.25rem + var(--next-card-extra));
+        justify-content: flex-start;
+        padding: 0.5rem 0.75rem calc(0.5rem + var(--next-card-extra));
       }
       .next-card.final {
         display: block;
@@ -254,13 +263,14 @@
         flex-wrap: nowrap;
         align-items: center;
         column-gap: 0.5rem;
+        padding: 0 0.5rem;
       }
       .next-badge {
         flex-shrink: 0;
         border-radius: 0.375rem;
         background: var(--green);
         padding: 0.125rem 0.5rem;
-        font-size: 0.875rem;
+        font-size: 1rem;
         font-weight: 700;
         letter-spacing: 0.025em;
         color: #000;
@@ -268,7 +278,7 @@
       .next-time {
         flex-shrink: 0;
         white-space: nowrap;
-        font-size: 1.25rem;
+        font-size: 1.5rem;
         color: var(--green);
       }
       .next-label {
@@ -278,7 +288,7 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         /* Same size as the time to its left (.next-time). */
-        font-size: 1.25rem;
+        font-size: 1.5rem;
         font-weight: 700;
         line-height: 1.25;
         color: var(--green);
@@ -289,7 +299,7 @@
         border-radius: 0.25rem;
         background: var(--surface-2);
         padding: 0.125rem 0.5rem;
-        font-size: 0.875rem;
+        font-size: 1rem;
         color: var(--dim);
       }
       /* Right-aligned as the base position; alignRemaining()
@@ -298,7 +308,14 @@
       .remaining {
         position: relative;
         top: var(--countdown-shift-y);
-        margin-top: 0.5rem;
+        /* Sized so the digits keep their exact previous
+           position now that the header row sits at the top of
+           the frame, one step larger: frame border + 8px top
+           padding + the 30px header row + this margin lands
+           the digits where the centred header used to put
+           them. The iPhone-landscape and desktop blocks carry
+           their own values for the same reason. */
+        margin-top: 17.5px;
         display: block;
         white-space: nowrap;
         text-align: right;
@@ -306,11 +323,29 @@
         font-size: var(--big-time-size);
         letter-spacing: -0.02em;
       }
+      /* Before the final 10 seconds (the normal countdown at
+         60 seconds and above, and the enlarged 59…11 seconds
+         alike) each digit sits in a fixed 1ch slot (the advance
+         width of "0"), centred in it, so the ones digit's slot
+         — and with the fixed anchor and fixed scale in
+         alignRemaining(), its exact position — never moves as
+         the seconds tick by, whatever digit is showing (a
+         narrow "1" included) and even when a higher digit
+         changes (20 -> 19, 12:34 -> 12:33). The colons keep
+         their natural advance width, which is likewise fixed,
+         so the whole text width depends only on how many
+         digits and colons are showing, never on which digits. */
+      .remaining .digit-slot {
+        display: inline-block;
+        width: 1ch;
+        text-align: center;
+      }
       .remaining { color: var(--yellow); }
       .remaining.orange { color: var(--orange); }
       .remaining.red { color: var(--red); }
-      /* Outside a countdown, the frame shows only the title,
-         centred both vertically and horizontally on the frame
+      /* Outside a countdown, the frame shows the title with a
+         small hint line under it, the two lines centred as a
+         group both vertically and horizontally on the frame
          itself. The bottom padding matches the top (dropping
          the extra bottom space the countdown states keep), so
          the flex centring lands on the frame's true centre
@@ -319,7 +354,10 @@
       .next-card.normal.idle {
         align-items: center;
         justify-content: center;
-        padding-bottom: 1.25rem;
+        /* The countdown states' top-pinned padding does not
+           apply here: equal padding all round keeps the title
+           centred on the frame itself, as before. */
+        padding: 1.25rem;
       }
       .next-idle-title {
         margin: 0;
@@ -334,6 +372,19 @@
         font-weight: 800;
         color: var(--dim);
       }
+      /* Small hint under the idle title, same grey but lighter
+         weight so it stays subdued; fitIdleTitle() shrinks it
+         to one line on a frame too narrow for it at this size. */
+      .next-idle-sub {
+        margin: 0.5rem 0 0;
+        width: 100%;
+        white-space: nowrap;
+        text-align: center;
+        line-height: 1.2;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--dim);
+      }
       .final-inner {
         display: flex;
         height: 100%;
@@ -341,7 +392,10 @@
         flex-direction: column;
         text-align: left;
       }
-      .final-header { display: block; flex-shrink: 0; padding: 0 0.5rem; }
+      /* The side padding lives on .next-header itself now, so
+         the header row is identical in the normal and final
+         states. */
+      .final-header { display: block; flex-shrink: 0; }
       .final-body {
         position: relative;
         display: block;
@@ -463,9 +517,27 @@
         will-change: transform;
         background: #232327;
       }
-      .row-content.is-next { background: var(--surface-2); }
+      /* The event being counted down to (NEXT) is outlined in
+         green with a very faint green wash inside, following
+         the row's rounded corners. The outline is a pseudo
+         element inset just inside the row, so the row's size,
+         its contents, and every other row stay exactly where
+         they were; it moves with the row when swiped. The
+         row's own opaque background stays underneath, so the
+         sticky NEXT row still hides rows scrolling beneath
+         it. */
+      .row-content.is-next::before {
+        content: "";
+        position: absolute;
+        inset: 2px;
+        border: 2px solid var(--green);
+        border-radius: 14px;
+        background: rgba(48, 209, 88, 0.09);
+        pointer-events: none;
+      }
       .row-content.deleting { pointer-events: none; }
       .row-inner {
+        position: relative;
         display: flex;
         width: 100%;
         flex-wrap: nowrap;
@@ -798,9 +870,12 @@
         line-height: 1.15;
         background: #34343a;
       }
+      /* The selected field's frame is green (ring and a faint
+         green tint), matching its 時・分・秒 label below and
+         the 完了 button. */
       .picker-seg.active {
-        background: rgba(255, 255, 255, 0.15);
-        box-shadow: 0 0 0 2px #0a84ff;
+        background: rgba(48, 209, 88, 0.16);
+        box-shadow: 0 0 0 2px var(--green);
       }
       .picker-seg .dim { color: var(--dim); }
       .picker-colon {
@@ -823,12 +898,13 @@
       .picker-step-label {
         margin: 0;
         text-align: center;
-        font-size: 0.75rem;
+        font-size: 1.0625rem;
+        line-height: 1.25;
         font-weight: 600;
         letter-spacing: 0.1em;
         color: var(--dim);
       }
-      .picker-step-label.active { color: #0a84ff; }
+      .picker-step-label.active { color: var(--green); }
       .picker-step-row {
         margin-top: 0.375rem;
         display: grid;
@@ -838,8 +914,12 @@
         margin: 0 0.625rem;
         min-width: 0;
         height: 44px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 0.75rem;
-        background: #0a84ff;
+        /* Black switches with white + / - glyphs; the faint
+           border keeps the black button readable against the
+           dark sheet. */
+        background: #000;
         color: #fff;
         font-size: 28px;
         line-height: 1;
@@ -850,7 +930,9 @@
         -webkit-user-select: none;
         -webkit-touch-callout: none;
       }
-      .picker-step:active { background: #0060df; }
+      /* Pressed: still black-family, lifted to dark grey so the
+         press reads clearly. */
+      .picker-step:active { background: #2c2c30; }
       .picker-display { margin-top: 0.375rem; }
 
       /* tenkey */
@@ -884,12 +966,14 @@
       }
       .picker-cancel { background: #34343a; color: var(--text); }
       .picker-cancel:active { background: #48484f; }
+      /* Green, like the selected field's frame; black text,
+         as on the green NEXT badges, for contrast on it. */
       .picker-done {
-        background: #0a84ff;
+        background: var(--green);
         font-weight: 700;
-        color: #fff;
+        color: #000;
       }
-      .picker-done:active { background: #409cff; }
+      .picker-done:active { background: #28b84c; }
       .picker-done:disabled { opacity: 0.3; }
       .picker-safe {
         padding-bottom: max(
@@ -978,12 +1062,15 @@
           margin-left: 30px;
           margin-right: 30px;
         }
-        .next-card.normal {
-          padding: 0.75rem 1rem calc(0.75rem + var(--next-card-extra));
-        }
-        /* Idle title centred on the frame here too: bottom
-           padding matches this orientation's top padding. */
-        .next-card.normal.idle { padding-bottom: 0.75rem; }
+        /* The header row keeps the final-countdown position
+           here too (the shared card padding), so no landscape
+           padding override; the digits' margin is this
+           orientation's value for keeping their previous
+           position below it. */
+        .remaining { margin-top: 11.5px; }
+        /* Idle title centred on the frame here too, with this
+           orientation's equal padding. */
+        .next-card.normal.idle { padding: 0.75rem 1rem; }
         .next-header { column-gap: 0.5rem; }
         .list-card { margin-top: 0; align-self: center; }
         .cue-list-scroll { max-height: 274px; }
@@ -1038,6 +1125,10 @@
           padding-top: 0.5rem;
         }
         .picker-inner { padding-bottom: 0.625rem; }
+        /* Labels a step smaller than portrait here so the whole
+           sheet still fits the short landscape height (still
+           larger than the old 12px). */
+        .picker-step-label { font-size: 1rem; }
         .picker-step-row { margin-top: 0.25rem; }
         .picker-step { height: 32px; font-size: 22px; }
         .picker-display { margin-top: 0.25rem; }
@@ -1167,6 +1258,7 @@
          more compact so the whole sheet still fits. */
       @media (orientation: landscape) and (max-height: 400px) and
         (min-width: 640px) and (max-width: 1023px) {
+        .picker-step-label { font-size: 0.9375rem; }
         .picker-step { height: 28px; font-size: 20px; }
         .picker-seg { font-size: 24px; }
         .picker-colon { font-size: 19px; }
@@ -1227,21 +1319,25 @@
           margin-top: 1.5rem;
           border-radius: 2rem;
         }
-        .next-card.normal {
-          padding: 1.5rem 1.75rem calc(1.5rem + var(--next-card-extra));
-        }
-        /* Idle title centred on the frame here too: bottom
-           padding matches this layout's top padding. */
-        .next-card.normal.idle { padding-bottom: 1.5rem; }
+        /* The header row keeps the final-countdown position
+           here too (the shared card padding), so no desktop
+           padding override; the digits' margin is this
+           layout's value for keeping their previous position
+           below the taller desktop header row. */
+        .remaining { margin-top: 25.5px; }
+        /* Idle title centred on the frame here too, with this
+           layout's equal padding. */
+        .next-card.normal.idle { padding: 1.5rem 1.75rem; }
         .next-header { column-gap: 0.75rem; }
         .next-badge {
           border-radius: 0.5rem;
           padding: 0.25rem 0.625rem;
-          font-size: 1rem;
+          font-size: 1.125rem;
         }
-        .next-time, .next-label { font-size: 1.75rem; }
-        .date-badge { font-size: 1rem; }
+        .next-time, .next-label { font-size: 2rem; }
+        .date-badge { font-size: 1.125rem; }
         .next-idle-title { font-size: 40px; }
+        .next-idle-sub { font-size: 17px; }
 
         /* The list card fills the right column; the scroll area
            takes whatever height is left above the add row, so
@@ -1330,11 +1426,11 @@
         .picker-cancel:hover {
           background: #3d3d44;
         }
-        .picker-step:hover { background: #409cff; }
+        .picker-step:hover { background: #1c1c1f; }
         .picker-seg:hover { background: #3d3d44; }
-        .picker-seg.active:hover { background: rgba(255, 255, 255, 0.2); }
-        .picker-done:hover { background: #409cff; }
-        .picker-done:disabled:hover { background: #0a84ff; }
+        .picker-seg.active:hover { background: rgba(48, 209, 88, 0.22); }
+        .picker-done:hover { background: #3ddc6a; }
+        .picker-done:disabled:hover { background: var(--green); }
         #backBtn:hover { opacity: 0.7; }
         button:focus-visible, .label-input:focus-visible {
           outline: 2px solid var(--accent);
@@ -1713,7 +1809,7 @@
         if (!el) return;
         // Max size is the stylesheet size, which matches the
         // time to its left (.next-time) in every layout —
-        // 1.25rem on phones, larger on desktop; longer names
+        // 1.5rem on phones, larger on desktop; longer names
         // shrink to fit one line. The inline size from a
         // previous fit is cleared first so it cannot cap the
         // reading.
@@ -1733,6 +1829,14 @@
         var max = parseFloat(getComputedStyle(el).fontSize);
         if (!isFinite(max) || max <= 0) max = 32;
         fitOneLine(el, el.textContent, max, Math.max(16, Math.round(max * 0.5)));
+        // The small hint line under the title likewise stays on
+        // one line, shrinking on a narrow frame.
+        var sub = nextCardWrapEl.querySelector("[data-idle-sub]");
+        if (!sub) return;
+        sub.style.fontSize = "";
+        var subMax = parseFloat(getComputedStyle(sub).fontSize);
+        if (!isFinite(subMax) || subMax <= 0) subMax = 15;
+        fitOneLine(sub, sub.textContent, subMax, 10);
       }
       // The big digits are as large as the clock column
       // allows: the widest time that can ever be shown — a
@@ -1748,9 +1852,10 @@
       // of the column (in iPhone landscape that column is
       // only about half the screen, so the centred text
       // would otherwise slide under the event list). The
-      // normal countdown shares --big-time-size, so its
-      // digits are exactly the current time's size, and the
-      // NEXT frame height follows the same variable.
+      // countdown before the final 10 seconds is laid out at
+      // --big-time-size and then scaled from it in
+      // alignRemaining(), and the NEXT frame height follows
+      // the same variable.
       //
       // Width is not the only limit: growing the digits also
       // grows the clock and the frame, so the size is held
@@ -1958,8 +2063,7 @@
       // Before the final 10 seconds, the countdown's seconds
       // ones digit (its rightmost digit) lines up vertically
       // under the current time's seconds ones digit (also its
-      // rightmost digit). Both use the same font size and
-      // tabular digits, so aligning the two text boxes' right
+      // rightmost digit): aligning the two text boxes' right
       // edges aligns that digit column — and with it the whole
       // seconds pair — without jitter as the digits change.
       // The clock stays centred where it is; only the countdown
@@ -1969,39 +2073,109 @@
       // side, so the countdown moves with the frame: its right
       // edge sits 30px left of the clock-aligned position,
       // keeping the same place inside the frame instead of
-      // spilling past its right border. A long remaining time
-      // (with hours) that no longer fits the narrower frame
-      // shrinks just enough to stay inside it.
+      // spilling past its right border.
       // On top of that, in both portrait and landscape the
       // digits sit a further 10px to the left. The final
       // 10-seconds display is centred separately and does not
       // get this shift.
+      //
+      // The whole countdown before the final 10 seconds — the
+      // normal display at 60 seconds and above ("1:00",
+      // "12:34", "1:23:45", …) and the 59…11 seconds alike —
+      // is scaled to just under what the frame allows without
+      // touching anything else (a little smaller than the
+      // maximum, for breathing room), so the normal countdown
+      // is exactly the 59…11-second size and placement (the
+      // same vertical centre, a little above the middle of
+      // the space below the NEXT header, and the same anchored
+      // right edge fixing the ones digit's horizontal
+      // position) whenever that size fits. The scaling is a
+      // transform about the digits' right-centre (so the
+      // right edge stays exactly where the alignment above
+      // puts it and the growth goes left, up, and down),
+      // re-centred vertically in the space below the NEXT
+      // header. The scale is the smaller of what fits between
+      // the clearance line under the header and the frame's
+      // bottom border (with a few pixels of clearance at
+      // both) and what fits between the header's left edge
+      // and the anchored right edge, so it holds in portrait,
+      // landscape, iPad, and desktop alike. A display with
+      // many digits is width-limited instead: the same
+      // formula then shrinks it (below the current time's
+      // size if need be) until it clears the NEXT header
+      // above and the frame's left, right, and bottom borders,
+      // keeping the same centre and right-edge anchor. The
+      // clearance line stays where it was before the header
+      // row moved to the top of the frame and grew a step
+      // (anchored to the digits' own unchanged position, and
+      // always at least 6px below the header's bottom edge),
+      // so the digits keep their exact size and position and
+      // never touch the header. The layout itself does not
+      // move — header, frame, clock, and list keep their
+      // places. At 10 seconds and below the final-countdown
+      // display takes over (if it was dismissed, the red
+      // digits here stay the current time's size, as before).
+      //
+      // Nothing in this calculation may depend on which digits
+      // happen to be showing, or the number creeps a fraction
+      // of a pixel every second: the clock's right edge is
+      // measured with every digit replaced by "8" (the ink
+      // edge of a narrow ones digit like "1" sits further
+      // left than a wide one's, even with tabular advances),
+      // the countdown digits sit in fixed 1ch slots with the
+      // colons at their fixed natural width, and the glyph
+      // height/centre come from a fixed "00" reference
+      // instead of the seconds on screen. So for a given
+      // layout the scale, the anchor, and the ones digit's
+      // position are identical every second, and can only
+      // change where the digit count itself changes
+      // (10:00 -> 9:59, 1:00:00 -> 59:59, 1:00 -> 59).
       function alignRemaining() {
         var el = nextCardWrapEl.querySelector(".remaining");
         if (!el || !clockEl.textContent) return;
         el.style.transform = "";
+        el.style.transformOrigin = "";
         el.style.fontSize = "";
+        el.style.letterSpacing = "";
+        // The remaining time as shown ("45", "1:00", "12:34",
+        // "1:23:45") back to total seconds: everything before
+        // the final 10 seconds gets the scaled treatment, so
+        // the normal countdown matches the 59…11-second size
+        // and placement. At 10 and below this element only
+        // shows when the final display was dismissed, and it
+        // keeps the current time's size, as before.
+        var parts = el.textContent.trim().split(":");
+        var totalSeconds = 0;
+        var valid = parts.length >= 1 && parts.length <= 3;
+        for (var i = 0; i < parts.length; i++) {
+          if (!/^\d+$/.test(parts[i])) {
+            valid = false;
+            break;
+          }
+          totalSeconds = totalSeconds * 60 + parseInt(parts[i], 10);
+        }
+        var scaled = valid && totalSeconds >= 11;
+        if (scaled) {
+          // No letter-spacing between the fixed digit slots:
+          // the slots alone set the spacing, identically every
+          // second.
+          el.style.letterSpacing = "0px";
+        }
+        // The clock's right edge, measured on a fixed reference
+        // (every digit an "8", same length as the time shown)
+        // so the anchor does not follow the ink width of
+        // whichever seconds digit is up. Swapped and restored
+        // synchronously, before anything paints.
+        var shownClockText = clockEl.textContent;
+        clockEl.textContent = shownClockText.replace(/\d/g, "8");
         var clockRange = document.createRange();
         clockRange.selectNodeContents(clockEl);
         var clockRect = clockRange.getBoundingClientRect();
+        clockEl.textContent = shownClockText;
         if (clockRect.width <= 0) return;
         var remainingRange = document.createRange();
         remainingRange.selectNodeContents(el);
         var remainingRect = remainingRange.getBoundingClientRect();
-        var available = el.clientWidth;
-        if (available > 0 && remainingRect.width > available) {
-          var currentSize = parseFloat(getComputedStyle(el).fontSize);
-          if (isFinite(currentSize) && currentSize > 0) {
-            el.style.fontSize =
-              Math.max(
-                10,
-                Math.floor((currentSize * available) / remainingRect.width)
-              ) + "px";
-            remainingRange = document.createRange();
-            remainingRange.selectNodeContents(el);
-            remainingRect = remainingRange.getBoundingClientRect();
-          }
-        }
         var frameInset = window.matchMedia(
           "(orientation: landscape) and (max-height: 600px) and " +
             "(min-width: 640px) and (max-width: 1023px)"
@@ -2021,7 +2195,134 @@
             ? (clockRect.left + clockRect.right) / 2 +
               clockRect.width / 2 / clockScale
             : clockRect.right;
-        var shift = clockRight - frameInset - remainingRect.right - 10;
+        var rightAnchor = clockRight - frameInset - 10;
+
+        if (scaled && remainingRect.width > 0) {
+          var card = el.closest ? el.closest(".next-card") : null;
+          var header = card ? card.querySelector(".next-header") : null;
+          var baseSize = parseFloat(getComputedStyle(el).fontSize);
+          if (card && header && isFinite(baseSize) && baseSize > 0) {
+            var cardRect = card.getBoundingClientRect();
+            var headerRect = header.getBoundingClientRect();
+            var elRect = el.getBoundingClientRect();
+            // The digits' true glyph box: canvas metrics give
+            // the glyph height and, with the font's ascent /
+            // descent, where the baseline (and so the glyph
+            // centre) sits in the line-height:1 element.
+            var glyphHeight = baseSize * 0.72;
+            var glyphCenterY = elRect.top + baseSize / 2;
+            var canvas = document.createElement("canvas");
+            var ctx = canvas.getContext("2d");
+            if (ctx) {
+              var style = getComputedStyle(el);
+              setCanvasFont(ctx, style.fontWeight, 100, style.fontFamily);
+              try {
+                ctx.fontVariantNumeric = "tabular-nums";
+              } catch (e) {
+                /* older engines: measure without it */
+              }
+              // Fixed reference, not the seconds on screen, so
+              // the glyph height and centre (and with them the
+              // scale and vertical position) are the same every
+              // second.
+              var metrics = ctx.measureText("00");
+              var glyphTop100 = metrics.actualBoundingBoxAscent;
+              var glyphBottom100 = metrics.actualBoundingBoxDescent;
+              var fontAscent = metrics.fontBoundingBoxAscent;
+              var fontDescent = metrics.fontBoundingBoxDescent;
+              if (
+                isFinite(glyphTop100) && glyphTop100 > 0 &&
+                isFinite(glyphBottom100)
+              ) {
+                glyphHeight =
+                  ((glyphTop100 + Math.max(0, glyphBottom100)) / 100) *
+                  baseSize;
+                var baselineFromTop =
+                  isFinite(fontAscent) && isFinite(fontDescent)
+                    ? ((100 - (fontAscent + fontDescent)) / 2 + fontAscent) /
+                      100
+                    : 0.8;
+                glyphCenterY =
+                  elRect.top +
+                  baselineFromTop * baseSize -
+                  (glyphTop100 / 100) * baseSize +
+                  glyphHeight / 2;
+              }
+            }
+            var borderBottom =
+              parseFloat(getComputedStyle(card).borderBottomWidth) || 0;
+            // The clearance line the scaled digits may not
+            // cross: 6px below the header's bottom edge, but
+            // never higher than where it sat before the header
+            // row moved to the frame's top — the digits' own
+            // top edge (their position is unchanged, countdown
+            // shift included) less 8px is that earlier line in
+            // every layout, so the digits neither grow nor
+            // move, and still clear the header.
+            var topLimit = Math.max(
+              headerRect.bottom + 6,
+              elRect.top - 8
+            );
+            var bottomLimit = cardRect.bottom - borderBottom - 8;
+            // The header's text edge: its box now includes the
+            // side padding the final state used to add.
+            var headerPadLeft =
+              parseFloat(getComputedStyle(header).paddingLeft) || 0;
+            var leftLimit = headerRect.left + headerPadLeft + 2;
+            // A little under the maximum that would fit, so
+            // the digits keep some breathing room inside the
+            // frame instead of filling it edge to edge (a
+            // touch smaller than before: 0.92 -> 0.87). The
+            // height term is the 59…11-second size, so a
+            // normal countdown that fits at that size shows
+            // at exactly that size; a display with many
+            // digits is held back by the width term instead
+            // and shrinks — below 1 (the current time's size)
+            // for the longest displays — with the same centre
+            // and right-edge anchor either way.
+            var scale =
+              Math.min(
+                (bottomLimit - topLimit) / glyphHeight,
+                (rightAnchor - leftLimit) / remainingRect.width,
+                2.5
+              ) * 0.87;
+            if (isFinite(scale) && scale > 0) {
+              var shiftX = rightAnchor - remainingRect.right;
+              // Centred in the space below the header, then a
+              // little higher (6px), but never so high that
+              // the scaled glyphs cross the clearance line
+              // under the NEXT header (2px of clearance kept).
+              var centerY = Math.max(
+                (topLimit + bottomLimit) / 2 - 6,
+                topLimit + 2 + (glyphHeight * scale) / 2
+              );
+              var shiftY = centerY - glyphCenterY;
+              el.style.transformOrigin =
+                remainingRect.right - elRect.left + "px " +
+                (glyphCenterY - elRect.top) + "px";
+              el.style.transform =
+                "translate(" + shiftX + "px, " + shiftY + "px) " +
+                "scale(" + scale + ")";
+              return;
+            }
+          }
+        }
+
+        var available = el.clientWidth;
+        if (available > 0 && remainingRect.width > available) {
+          var currentSize = parseFloat(getComputedStyle(el).fontSize);
+          if (isFinite(currentSize) && currentSize > 0) {
+            el.style.fontSize =
+              Math.max(
+                10,
+                Math.floor((currentSize * available) / remainingRect.width)
+              ) + "px";
+            remainingRange = document.createRange();
+            remainingRange.selectNodeContents(el);
+            remainingRect = remainingRange.getBoundingClientRect();
+          }
+        }
+        var shift = rightAnchor - remainingRect.right;
         if (isFinite(shift) && Math.abs(shift) > 0.01) {
           el.style.transform = "translateX(" + shift + "px)";
         }
@@ -2166,19 +2467,40 @@
               : ctx.nextRemainingSec <= 60
                 ? "remaining orange"
                 : "remaining";
+          var remaining = remainingText(ctx.nextRemainingSec);
+          // Before the final 10 seconds — the normal
+          // countdown and the 59…11 seconds alike — each
+          // digit sits in its own fixed-width slot (see
+          // .digit-slot) so the ones digit stays in exactly
+          // the same place every second; the colons keep
+          // their natural (fixed) width between the slots.
+          var remainingHtml =
+            ctx.nextRemainingSec >= 11
+              ? remaining
+                  .split("")
+                  .map(function (ch) {
+                    return ch === ":"
+                      ? ch
+                      : '<span class="digit-slot">' + ch + "</span>";
+                  })
+                  .join("")
+              : remaining;
           html =
             nextHeaderHtml(ctx.nextCue, dateBadge(ctx.nextCue, ctx.todayKey)) +
             '<span class="num ' + cls + '" aria-label="あと ' +
-            remainingText(ctx.nextRemainingSec) + '">' +
-            remainingText(ctx.nextRemainingSec) +
+            remaining + '">' +
+            remainingHtml +
             "</span>";
         } else {
           // Outside a countdown (no next item counting down):
-          // "CUEタイマー" alone, centred in the frame.
+          // "CUEタイマー" with the small hint line under it, the
+          // two lines centred as a group in the frame.
           cardClass = "next-card normal idle";
           html =
             '<p class="next-idle-title" data-idle-title>' +
-            '<span class="num">CUE</span>タイマー</p>';
+            '<span class="num">CUE</span>タイマー</p>' +
+            '<p class="next-idle-sub" data-idle-sub>' +
+            "イベント時間入力でカウントダウンスタート</p>";
         }
         nextCardWrapEl.innerHTML =
           '<div class="' + cardClass + '">' + html + "</div>";
@@ -3858,11 +4180,14 @@
               "</text>"
           );
         }
+        // Hour/minute hands: same length and width as before, but
+        // the tip is a semicircle (rounded cap) instead of square.
         parts.push(
-          '<g data-analog-hour><rect x="96.25" y="50" width="7.5" ' +
-            'height="62" fill="#ffffff" /></g>',
-          '<g data-analog-minute><rect x="97" y="32" width="6" ' +
-            'height="80" fill="#ffffff" /></g>',
+          '<g data-analog-hour><path d="M96.25 112 L96.25 53.75 ' +
+            'A3.75 3.75 0 0 1 103.75 53.75 L103.75 112 Z" ' +
+            'fill="#ffffff" /></g>',
+          '<g data-analog-minute><path d="M97 112 L97 35 ' +
+            'A3 3 0 0 1 103 35 L103 112 Z" fill="#ffffff" /></g>',
           '<g data-analog-second><line x1="100" y1="118" x2="100" ' +
             'y2="22" stroke="#ff3b30" stroke-width="2" ' +
             'stroke-linecap="round" /></g>',
