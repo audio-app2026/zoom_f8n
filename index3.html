@@ -1188,9 +1188,12 @@
          for the clock and the frame — and gives up space
          first: on a medium-height screen the bigger digits
          are absorbed by a smaller top space. On a touch
-         phone the digits then keep growing to the full width
-         and the spaces around them squeeze instead (the
-         --squeeze block below); only a narrow non-touch
+         phone the block below overrides this: the digits
+         keep growing to the full width, the top space is
+         worked out from the full screen height so a browser
+         matches the web app, and the spaces below the clock
+         squeeze instead (the --squeeze block below); only a
+         narrow non-touch
          window still has its digits held back by the height
          budget in fitClockSize() once the top space reaches
          its 16px floor. On a
@@ -1272,64 +1275,63 @@
 
       /* ---------- phone portrait: clock fills the width ---------- */
       /* In a phone browser (Safari above all) the browser chrome
-         leaves a short viewport — about 660px of svh on a
+         leaves a short viewport — about 683px of svh on a
          375×812 phone — and the height budget above then held
          the current time well short of the screen width, with
          large margins on both sides. On a touch phone in
          portrait the width now always wins: fitClockSize()
          sizes the digits from the measured widest time
          (23:59:59) alone, and the height that growth needs is
-         found here instead of by shrinking the digits. The top
-         space gives up room first, down to 4px (the safe-area
-         inset still keeps the digits clear of the status bar);
-         whatever is still missing (--squeeze: the fixed stack
-         of 488px besides the top space and twice the digit
-         size, plus the 4px top floor and 2px of slack, less
-         the height available) is taken a share at a time from
-         the spaces between the elements — the frame's top
-         margin, the frame's own height allowance (the
-         countdown inside is scaled to the frame, so it simply
-         grows a touch less), the frame-to-list gap, the list
-         rows, the add row, and the bottom padding — so the
-         frame and all five rows stay on screen with the clock
-         at full width. The shares add up to a little more
-         than --squeeze, leaving a few pixels of slack for
-         rounding, and each space has a floor it never goes
-         below. --extra-top-h is the offset badge row (and any
-         error line) when shown, measured by fitClockSize();
-         it is absorbed the same way. Landscape, iPad, and PC
-         windows (a narrow one included: the hover/pointer
-         conditions keep it out) keep the height budget and
-         their current spacing. svh throughout, as above, so
-         the browser chrome showing or hiding never moves
-         anything. */
+         found here instead of by shrinking the digits.
+
+         The space above the current time is the web app's,
+         in the browser too: --top-space is worked out from
+         the large viewport height (lvh, the full screen
+         height with the browser chrome retracted — the same
+         height the home-screen web app gets, where lvh and
+         svh are both the full screen), never from the short
+         svh the browser chrome leaves. So on the same phone
+         the clock sits exactly as far from the top of the
+         screen in Safari as in the web app, and the web app
+         itself is unchanged (there lvh = svh, the squeeze
+         below comes out at 0, and every spacing keeps its
+         full size). The vh fallback ahead of each lvh value
+         is the same large height in older Safari.
+
+         The height the browser chrome takes is found below
+         the clock instead: --squeeze is how far the full
+         stack — the top space, twice the digit size (the
+         clock and the frame, whose height follows it), and
+         the fixed 488px of margins, frame allowance, five
+         rows, add row, and bottom padding, plus 2px of
+         slack — overruns the height actually available
+         (svh less the safe-area insets). That much is taken
+         a share at a time from everything under the clock:
+         the frame's height allowance (the countdown inside
+         is scaled to the frame, so it simply grows a touch
+         less), the list rows, the gaps around the frame and
+         the list, the add row's padding, and the bottom
+         padding. The shares add up to the whole squeeze
+         (the five rows carry 0.072 each), so the frame, all
+         five rows, and the add row stay on screen with the
+         clock at full width under the web app's top space;
+         each share is capped at a floor its element never
+         goes below, and the caps together absorb about
+         154px — more than the roughly 125px a 375×812 phone
+         in Safari needs. --extra-top-h is the offset badge
+         row (and any error line) when shown, measured by
+         fitClockSize(): the top space gives up that much so
+         the clock itself does not move, and the squeeze
+         counts it back in, so the stack below is squeezed
+         exactly as before. Landscape, iPad, and PC windows
+         (a narrow one included: the hover/pointer conditions
+         keep it out) keep the height budget and their
+         current spacing. lvh and svh are both stable while
+         the browser chrome shows and hides, so nothing ever
+         moves mid-use. */
       @media (max-width: 600px) and (hover: none) and
         (pointer: coarse) {
         :root {
-          --squeeze: max(
-            0px,
-            calc(
-              494px + 2 * var(--big-time-size) +
-                var(--extra-top-h, 0px) -
-                (100vh - env(safe-area-inset-top, 0px) -
-                  max(
-                    env(safe-area-inset-bottom, 0px),
-                    var(--bottom-padding, 0px)
-                  ))
-            )
-          );
-          --squeeze: max(
-            0px,
-            calc(
-              494px + 2 * var(--big-time-size) +
-                var(--extra-top-h, 0px) -
-                (100svh - env(safe-area-inset-top, 0px) -
-                  max(
-                    env(safe-area-inset-bottom, 0px),
-                    var(--bottom-padding, 0px)
-                  ))
-            )
-          );
           --top-space: clamp(
             4px,
             calc(
@@ -1345,7 +1347,7 @@
           --top-space: clamp(
             4px,
             calc(
-              100svh - 494px - 2 * var(--big-time-size) -
+              100lvh - 494px - 2 * var(--big-time-size) -
                 var(--extra-top-h, 0px) - env(safe-area-inset-top, 0px) -
                 max(
                   env(safe-area-inset-bottom, 0px),
@@ -1354,6 +1356,30 @@
             ),
             104px
           );
+          --squeeze: max(
+            0px,
+            calc(
+              var(--top-space) + 490px + 2 * var(--big-time-size) +
+                var(--extra-top-h, 0px) -
+                (100vh - env(safe-area-inset-top, 0px) -
+                  max(
+                    env(safe-area-inset-bottom, 0px),
+                    var(--bottom-padding, 0px)
+                  ))
+            )
+          );
+          --squeeze: max(
+            0px,
+            calc(
+              var(--top-space) + 490px + 2 * var(--big-time-size) +
+                var(--extra-top-h, 0px) -
+                (100svh - env(safe-area-inset-top, 0px) -
+                  max(
+                    env(safe-area-inset-bottom, 0px),
+                    var(--bottom-padding, 0px)
+                  ))
+            )
+          );
           /* The frame's height allowance and its extra bottom
              space shrink with the squeeze; the list margin
              below shrinks by the same amount as the extra
@@ -1361,24 +1387,24 @@
              bottom border and the list stays 4px. */
           --next-card-height: calc(
             var(--big-time-size) + 82px -
-              min(14px, var(--squeeze) * 0.179)
+              min(40px, var(--squeeze) * 0.256)
           );
           --next-card-extra: calc(
-            12px - min(6px, var(--squeeze) * 0.077)
+            12px - min(10px, var(--squeeze) * 0.064)
           );
           --row-h: clamp(
-            50px,
+            48px,
             calc(
               58px - max(0px, 604px - 100vh) * 0.25 -
-                min(6px, var(--squeeze) * 0.077)
+                min(10px, var(--squeeze) * 0.072)
             ),
             58px
           );
           --row-h: clamp(
-            50px,
+            48px,
             calc(
               58px - max(0px, 604px - 100svh) * 0.25 -
-                min(6px, var(--squeeze) * 0.077)
+                min(10px, var(--squeeze) * 0.072)
             ),
             58px
           );
@@ -1389,19 +1415,19 @@
             max(
                 env(safe-area-inset-bottom, 0px),
                 var(--bottom-padding, 0px)
-              ) + 16px - min(10px, var(--squeeze) * 0.128)
+              ) + 16px - min(14px, var(--squeeze) * 0.096)
           );
         }
         #clock { padding-top: calc(var(--top-space) * 0.6154); }
         .next-card {
-          margin-top: calc(16px - min(10px, var(--squeeze) * 0.128));
+          margin-top: calc(16px - min(14px, var(--squeeze) * 0.08));
         }
         .list-card {
-          margin-top: calc(16px - min(6px, var(--squeeze) * 0.077));
+          margin-top: calc(16px - min(12px, var(--squeeze) * 0.064));
         }
         #addBtn {
-          padding-top: calc(16px - min(8px, var(--squeeze) * 0.102));
-          padding-bottom: calc(16px - min(8px, var(--squeeze) * 0.102));
+          padding-top: calc(16px - min(12px, var(--squeeze) * 0.072));
+          padding-bottom: calc(16px - min(12px, var(--squeeze) * 0.072));
         }
       }
 
