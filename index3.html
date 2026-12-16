@@ -31,12 +31,22 @@
         --orange: #ff9500;
         --red: #ff3b30;
         --green: #30d158;
-        /* The current time and the countdown share this size. It
-           follows the width, but is also capped by the height so a
-           short screen never gets digits too tall for it. The cap
-           uses svh (the stable small-viewport height), not dvh:
-           dvh shrinks when the keyboard or browser chrome appears,
-           which shrank the digits and the NEXT frame mid-edit. */
+        /* The current time and the normal countdown share this
+           size. The stylesheet value is only the starting point:
+           fitClockSize() then measures the widest time that can
+           be shown (a two-digit hour, 23:59:59) and grows the
+           size until that text fills the clock column — only a
+           few pixels of clearance on each side, so it is as
+           large as the screen width allows without being cut
+           off — unless the height budget (the list below must
+           not be squeezed) stops it sooner, and shrinks it if
+           even the starting size is too wide for the column.
+           The size is the same whatever the hour's digit count,
+           so it never changes as the time ticks by. The caps
+           here use svh (the stable small-viewport height), not
+           dvh: dvh shrinks when the keyboard or browser chrome
+           appears, which shrank the digits and the NEXT frame
+           mid-edit. */
         --big-time-size: clamp(56px, min(19vw, 24dvh), 168px);
         --big-time-size: clamp(56px, min(19vw, 24svh), 168px);
         /* Fixed height of the white-framed NEXT card in every state:
@@ -85,9 +95,18 @@
       body {
         background: var(--bg);
         color: var(--text);
-        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans",
-          "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", YuGothic,
-          sans-serif;
+        /* Digits and Latin letters in SF Pro (the Apple system
+           font, bold where the weight asks for it); SF Pro and
+           the Latin fallbacks carry no Japanese glyphs, so
+           Japanese text falls through to the same Hiragino /
+           Noto / Yu Gothic stack as before. Tabular numerals
+           keep every digit the same width, so the seconds
+           never make the time change width. */
+        font-family: -apple-system, "SF Pro Display",
+          "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN",
+          "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP",
+          "Yu Gothic", YuGothic, sans-serif;
+        font-variant-numeric: tabular-nums;
         touch-action: manipulation;
         -webkit-tap-highlight-color: transparent;
         -webkit-text-size-adjust: 100%;
@@ -104,15 +123,27 @@
       input { font: inherit; color: inherit; }
       [hidden] { display: none !important; }
 
-      /* Numbers in heavy gothic (太ゴシック), tabular so digits
-         don't jitter. */
+      /* Numbers (and Latin letters such as NEXT / CUE) in SF
+         Pro, one weight step thinner than before (800 -> 700),
+         tabular so digits don't jitter. Japanese characters
+         mixed into these elements keep their previous weight:
+         they are wrapped in .jp-keep (the 秒 in the offset
+         buttons and badge), or the element itself keeps the
+         old weight and only its Latin part is .num (the CUE
+         in the idle title, whose タイマー stays at 800). */
       .num {
-        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans",
-          "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", YuGothic,
-          sans-serif;
-        font-weight: 800;
+        font-family: -apple-system, "SF Pro Display",
+          "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN",
+          "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP",
+          "Yu Gothic", YuGothic, sans-serif;
+        font-weight: 700;
         font-variant-numeric: tabular-nums;
       }
+      .jp-keep { font-weight: 800; }
+      /* Digits inside a date badge (12月25日): the badge text
+         is weight 400, so its digits go one step thinner
+         while the 月 / 日 keep 400. */
+      .date-num { font-weight: 300; }
 
       /* ---------- main screen ---------- */
       #app { background: var(--bg); color: var(--text); }
@@ -230,7 +261,7 @@
         background: var(--green);
         padding: 0.125rem 0.5rem;
         font-size: 0.875rem;
-        font-weight: 800;
+        font-weight: 700;
         letter-spacing: 0.025em;
         color: #000;
       }
@@ -296,7 +327,9 @@
         white-space: nowrap;
         text-align: center;
         line-height: 1.2;
-        /* Two steps smaller than the earlier 40px. */
+        /* Two steps smaller than the earlier 40px. The weight
+           is the Japanese タイマー's, unchanged; the CUE part
+           is wrapped in .num and sits one step thinner. */
         font-size: 32px;
         font-weight: 800;
         color: var(--dim);
@@ -452,7 +485,7 @@
         background: var(--green);
         padding: 0.125rem 0.375rem;
         font-size: 0.75rem;
-        font-weight: 800;
+        font-weight: 700;
         letter-spacing: 0.025em;
         color: #000;
       }
@@ -1044,12 +1077,20 @@
          dividers, the add row, bottom padding = 488px besides
          the top space and twice the digit size, since the
          frame height follows the digits), and the top space
-         (104px at most, 16px at least) and digits (19vw at
-         most) share what is left, keeping five full rows
-         visible. On a tall enough screen both reach their
-         usual sizes and the layout is exactly as before; only
-         on a very short screen do the rows themselves give up
-         a few pixels each. */
+         (104px at most, 16px at least) and the digits share
+         what is left, keeping five full rows visible. The
+         digits now grow past the stylesheet's 19vw to fill
+         the column width (fitClockSize), so the top space is
+         worked out from the fitted size itself — twice it,
+         for the clock and the frame — and gives up space
+         first: on a medium-height screen the bigger digits
+         are absorbed by a smaller top space, and only when
+         that reaches its 16px floor does the height budget
+         in fitClockSize() hold the digits back instead. On a
+         tall enough screen the top space keeps its full
+         104px and the slack stays below the list; only on a
+         very short screen do the rows themselves give up a
+         few pixels each. */
       @media (max-width: 600px) {
         :root {
           --big-time-size: clamp(
@@ -1083,7 +1124,7 @@
           --top-space: clamp(
             16px,
             calc(
-              100vh - 494px - 38vw - env(safe-area-inset-top, 0px) -
+              100vh - 494px - 2 * var(--big-time-size) - env(safe-area-inset-top, 0px) -
                 max(
                   env(safe-area-inset-bottom, 0px),
                   var(--bottom-padding, 0px)
@@ -1094,7 +1135,7 @@
           --top-space: clamp(
             16px,
             calc(
-              100svh - 494px - 38vw - env(safe-area-inset-top, 0px) -
+              100svh - 494px - 2 * var(--big-time-size) - env(safe-area-inset-top, 0px) -
                 max(
                   env(safe-area-inset-bottom, 0px),
                   var(--bottom-padding, 0px)
@@ -1148,10 +1189,12 @@
       @media (min-width: 1024px) and (min-height: 601px) and
         (hover: hover) and (pointer: fine) {
         :root {
-          /* Sized to the left column (about 7/12 of the width)
-             and capped by height; fitClockSize() still shrinks
-             it if the widest two-digit-hour time would not fit
-             the column, e.g. on a very wide but capped layout. */
+          /* Starting size for the left column (about 7/12 of
+             the width); fitClockSize() grows it until the
+             widest two-digit-hour time fills the column (the
+             height budget permitting), or shrinks it if that
+             time would not fit, e.g. on a very wide but
+             capped layout. */
           --big-time-size: clamp(96px, min(12.5vw, 30svh), 240px);
           /* Taller NEXT header than on phones, so the frame
              grows by the same amount. */
@@ -1385,10 +1428,10 @@
           </div>
           <div id="settingsClock" class="num"></div>
           <div class="offset-buttons">
-            <button type="button" class="num offset-btn" data-offset="-10" aria-label="表示時刻を1秒戻す">−1秒</button>
-            <button type="button" class="num offset-btn" data-offset="-1" aria-label="表示時刻を0.1秒戻す">−0.1秒</button>
-            <button type="button" class="num offset-btn" data-offset="1" aria-label="表示時刻を0.1秒進める">＋0.1秒</button>
-            <button type="button" class="num offset-btn" data-offset="10" aria-label="表示時刻を1秒進める">＋1秒</button>
+            <button type="button" class="num offset-btn" data-offset="-10" aria-label="表示時刻を1秒戻す">−1<span class="jp-keep">秒</span></button>
+            <button type="button" class="num offset-btn" data-offset="-1" aria-label="表示時刻を0.1秒戻す">−0.1<span class="jp-keep">秒</span></button>
+            <button type="button" class="num offset-btn" data-offset="1" aria-label="表示時刻を0.1秒進める">＋0.1<span class="jp-keep">秒</span></button>
+            <button type="button" class="num offset-btn" data-offset="10" aria-label="表示時刻を1秒進める">＋1<span class="jp-keep">秒</span></button>
           </div>
           <button type="button" id="resetOffsetBtn" aria-label="補正の値をゼロに戻す" hidden>
             補正を0に戻す
@@ -1496,12 +1539,6 @@
           return 0;
         }
       }
-      function offsetText(tenths) {
-        if (tenths === 0) return "補正なし";
-        var sign = tenths > 0 ? "+" : "−";
-        return sign + (Math.abs(tenths) / 10).toFixed(1) + "秒";
-      }
-
       var CUES_KEY = "cue-items";
       var cues = [];
       var nextId = 1;
@@ -1609,8 +1646,31 @@
         var d = new Date(cue.targetDate + "T00:00:00");
         return d.getMonth() + 1 + "月" + d.getDate() + "日";
       }
+      // Badge as HTML with its digits one weight step thinner
+      // (.date-num); the Japanese characters keep the badge's
+      // own weight.
+      function dateBadgeHtml(badge) {
+        return escapeHtml(badge).replace(
+          /\d+/g,
+          '<span class="date-num">$&</span>'
+        );
+      }
 
       /* ---------- one-line fitting ---------- */
+      // Measure with the element's own font. Some engines reject
+      // -apple-system in the canvas font shorthand (the
+      // assignment is silently ignored, leaving the default
+      // 10px font and a far too narrow measurement); when that
+      // happens, retry with the named SF Pro Display that
+      // follows it in the stack.
+      function setCanvasFont(ctx, weight, sizePx, family) {
+        ctx.font = weight + " " + sizePx + "px " + family;
+        if (ctx.font.indexOf(sizePx + "px") === -1) {
+          ctx.font =
+            weight + " " + sizePx + "px " +
+            family.replace(/-apple-system/g, '"SF Pro Display"');
+        }
+      }
       // Text that always stays on one line: when it is too long for
       // the space left between its neighbours, its font shrinks
       // just enough to fit (down to a minimum, then it ellipsizes).
@@ -1621,7 +1681,7 @@
         var ctx = canvas.getContext("2d");
         if (!ctx) return;
         var style = getComputedStyle(el);
-        ctx.font = style.fontWeight + " " + maxFontSize + "px " + style.fontFamily;
+        setCanvasFont(ctx, style.fontWeight, maxFontSize, style.fontFamily);
         var needed = ctx.measureText(text).width;
         var size =
           needed <= available
@@ -1643,7 +1703,7 @@
           escapeHtml(cue.label) +
           "</span>" +
           (badge
-            ? '<span class="date-badge">' + escapeHtml(badge) + "</span>"
+            ? '<span class="date-badge">' + dateBadgeHtml(badge) + "</span>"
             : "") +
           "</span>"
         );
@@ -1674,29 +1734,35 @@
         if (!isFinite(max) || max <= 0) max = 32;
         fitOneLine(el, el.textContent, max, Math.max(16, Math.round(max * 0.5)));
       }
-      // The big digits must never spill out of the clock column:
-      // in iPhone landscape that column is only about half the
-      // screen, and at the stylesheet's big-time size a
-      // two-digit hour (15:47:46) is wider than it, so the
-      // centred text slid under the event list. Measuring only
-      // the time currently on screen is not enough to guarantee
-      // the fit: "1" is narrower than the other digits, so a
-      // size that fits 16:32:58 could still overflow at
-      // 23:59:59, and refitting every second would make the
-      // digits grow and shrink as they change. Instead the
-      // size is decided from the widest time that can ever be
-      // shown with the same number of hour digits: every digit
-      // and the colon are measured in the clock itself, the
-      // widest valid HH:MM:SS combination is worked out from
-      // those widths, and that string is measured directly.
-      // Only when even it does not fit is --big-time-size
-      // shrunk, just enough to fit with a small clearance on
-      // both sides. The countdown and the NEXT frame height
-      // follow the same variable, so they shrink together and
-      // keep their alignment. A one-digit hour is fitted
-      // against the widest one-digit time, so it keeps its
-      // larger size; portrait is wide enough that the widest
-      // time already fits and nothing changes there.
+      // The big digits are as large as the clock column
+      // allows: the widest time that can ever be shown — a
+      // two-digit hour, 23:59:59 — is measured in the clock
+      // itself (every digit and the colon, so the widest
+      // valid combination is found even in a fallback font
+      // whose digits are not tabular), and --big-time-size
+      // is set so that text fills the column with only a
+      // small clearance on each side. Measuring the widest
+      // two-digit-hour time, rather than the time on screen,
+      // keeps the size fixed all day: a one-digit hour shows
+      // at the same size, and 20-23時台 can never spill out
+      // of the column (in iPhone landscape that column is
+      // only about half the screen, so the centred text
+      // would otherwise slide under the event list). The
+      // normal countdown shares --big-time-size, so its
+      // digits are exactly the current time's size, and the
+      // NEXT frame height follows the same variable.
+      //
+      // Width is not the only limit: growing the digits also
+      // grows the clock and the frame, so the size is held
+      // back by a height budget (bigTimeHeightBudget) that
+      // keeps the event list's five rows un-squeezed — in
+      // iPhone portrait the top space gives up room first
+      // (see --top-space) and the budget is what is left
+      // when it reaches its floor. The budget never shrinks
+      // the digits below the stylesheet size, though: a
+      // layout whose list is already squeezed at that size
+      // (iPad landscape) keeps its current digits, and only
+      // the width fit can shrink them, as before.
       var clockFitKey = "";
       // The clock's current transform scale: below 1 only while
       // it is shrunk clear of the picker sheet in iPhone
@@ -1746,6 +1812,83 @@
         }
         return widest;
       }
+      // The largest big-digit size the height allows without
+      // squeezing what shares the screen with the clock and
+      // the NEXT frame. Both grow with the size (the frame
+      // height follows it), so every extra pixel of digit
+      // size costs two pixels of height. Measured at the
+      // stylesheet size, with the fitted size removed.
+      function bigTimeHeightBudget(baseSize, landscape, desktop) {
+        var appHeight = appEl.getBoundingClientRect().height;
+        if (!(appHeight > 0)) return baseSize;
+        var mainStyle = getComputedStyle(mainViewEl);
+        var padTop = parseFloat(mainStyle.paddingTop) || 0;
+        var padBottom = parseFloat(mainStyle.paddingBottom) || 0;
+        var safeTop = safeTopEl ? safeTopEl.offsetHeight : 0;
+        var offsetRowH = offsetBadgeRowEl.hidden
+          ? 0
+          : offsetBadgeRowEl.offsetHeight;
+        var errorH = editErrorEl.hidden
+          ? 0
+          : editErrorEl.offsetHeight +
+            (parseFloat(getComputedStyle(editErrorEl).marginTop) || 0);
+        if (desktop) {
+          // Left column centred beside the list: offset row +
+          // clock + 24px frame margin + frame (size + 108px).
+          return (
+            (appHeight - safeTop - padTop - padBottom - errorH -
+              offsetRowH - 132) / 2
+          );
+        }
+        if (landscape) {
+          // Left column centred beside the list: offset row +
+          // clock + 12px frame margin + frame (size + 70px).
+          // The column is shifted 16px down, so 32px is held
+          // back to keep its bottom edge on screen.
+          return (
+            (appHeight - safeTop - padTop - padBottom - errorH -
+              offsetRowH - 82 - 32) / 2
+          );
+        }
+        if (window.matchMedia("(max-width: 600px)").matches) {
+          // iPhone portrait: everything besides the top space
+          // and twice the digit size is a fixed 488px (see
+          // --top-space), and the top space can shrink to
+          // 16px, so the digits may grow until 488 + 16 +
+          // twice the size meets the height — the same cap
+          // the stylesheet formula carries, less the offset
+          // badge row and any error line when they are shown.
+          // The bottom padding is the safe-area inset + 16px.
+          return (
+            (appHeight - 510 - safeTop -
+              Math.max(0, padBottom - 16) - offsetRowH - errorH) / 2
+          );
+        }
+        // Stacked layout (iPad, narrow window): the clock,
+        // frame, and a five-row list (or the analog panel,
+        // which takes the same height) must all fit. The
+        // frame's net height is its 16px top margin plus
+        // size + 82px (the extra bottom height and its
+        // cancelling negative margin net out), worked out
+        // rather than measured because the frame may not
+        // have rendered yet on the first tick.
+        var scrollMax = parseFloat(
+          getComputedStyle(listScrollEl).maxHeight
+        );
+        if (!isFinite(scrollMax) || scrollMax <= 0) {
+          scrollMax = listScrollEl.offsetHeight;
+        }
+        var addRow = listCardEl.querySelector(".add-row");
+        var desiredList =
+          scrollMax + (addRow ? addRow.offsetHeight : 0);
+        var listMargin =
+          parseFloat(getComputedStyle(listCardEl).marginTop) || 0;
+        var total =
+          safeTop + padTop + padBottom + offsetRowH +
+          clockEl.offsetHeight + 16 + (baseSize + 82) +
+          listMargin + desiredList + errorH;
+        return baseSize + (appHeight - total) / 2;
+      }
       function fitClockSize() {
         if (!clockEl.textContent) return;
         // While an event name is being edited the big-digit
@@ -1759,13 +1902,18 @@
           "(orientation: landscape) and (max-height: 600px) and " +
             "(min-width: 640px) and (max-width: 1023px)"
         ).matches;
-        var hourDigits = clockEl.textContent.split(":")[0].length;
-        // The size only depends on the orientation, the column
-        // width, and whether the hour has one digit or two —
-        // not on the exact time — so it stays put while the
-        // seconds tick by.
+        var desktop = window.matchMedia(
+          "(min-width: 1024px) and (min-height: 601px) and " +
+            "(hover: hover) and (pointer: fine)"
+        ).matches;
+        // The size only depends on the layout, the column
+        // width, the height, and whether the offset badge
+        // row is taking space — not on the exact time, and
+        // not on the hour's digit count — so it stays put
+        // while the seconds tick by.
         var key =
-          (landscape ? "L" : "P") + "|" + hourDigits + "|" +
+          (desktop ? "D" : landscape ? "L" : "P") + "|" +
+          (offsetBadgeRowEl.hidden ? 0 : 1) + "|" +
           window.innerWidth + "x" + window.innerHeight + "|" +
           clockEl.clientWidth;
         if (key === clockFitKey) return;
@@ -1786,15 +1934,24 @@
         // would drop the size cap and leave the clock too
         // large once the picker closes.
         var textWidth =
-          measureClockText(widestClockText(hourDigits)) /
+          measureClockText(widestClockText(2)) /
           clockTransformScale();
         clockEl.textContent = shownText;
         var available = clockEl.clientWidth - 8;
-        if (textWidth <= available || textWidth <= 0) return;
-        var current = parseFloat(getComputedStyle(clockEl).fontSize);
-        if (!isFinite(current) || current <= 0) return;
-        var fitted = Math.floor((current * available) / textWidth);
-        if (fitted < current) {
+        var baseSize = parseFloat(getComputedStyle(clockEl).fontSize);
+        if (!(textWidth > 0) || !(baseSize > 0) || available <= 0) {
+          return;
+        }
+        // Grow (or shrink) from the stylesheet size until
+        // the widest time fills the column, held back by
+        // the height budget — but never below the stylesheet
+        // size on height grounds alone.
+        var widthFit = Math.floor((baseSize * available) / textWidth);
+        var budget = bigTimeHeightBudget(baseSize, landscape, desktop);
+        var fitted = Math.floor(
+          Math.min(widthFit, Math.max(baseSize, budget))
+        );
+        if (fitted > 0) {
           root.style.setProperty("--big-time-size", fitted + "px");
         }
       }
@@ -1888,7 +2045,7 @@
         var ctx = canvas.getContext("2d");
         if (!ctx) return;
         var style = getComputedStyle(span);
-        ctx.font = style.fontWeight + " 100px " + style.fontFamily;
+        setCanvasFont(ctx, style.fontWeight, 100, style.fontFamily);
         try {
           ctx.fontVariantNumeric = "tabular-nums";
           ctx.letterSpacing = "-2px";
@@ -2020,7 +2177,8 @@
           // "CUEタイマー" alone, centred in the frame.
           cardClass = "next-card normal idle";
           html =
-            '<p class="next-idle-title" data-idle-title>CUEタイマー</p>';
+            '<p class="next-idle-title" data-idle-title>' +
+            '<span class="num">CUE</span>タイマー</p>';
         }
         nextCardWrapEl.innerHTML =
           '<div class="' + cardClass + '">' + html + "</div>";
@@ -2739,7 +2897,7 @@
             entry.labelInput.value = cue.label;
           }
           var badge = dateBadge(cue, todayKey);
-          entry.dateBadgeEl.textContent = badge;
+          entry.dateBadgeEl.innerHTML = dateBadgeHtml(badge);
           entry.dateBadgeEl.hidden = !badge;
         });
         updateSpacer(sorted);
@@ -3297,9 +3455,12 @@
           if (key === pickerClockShrinkKey) return;
           pickerClockShrinkKey = key;
           // Sized from the widest time that can be shown with
-          // this many hour digits, like fitClockSize(), so the
-          // shrunk clock clears the sheet at every second, not
-          // just the one on screen when the picker opened. The
+          // this many hour digits (the digit size itself is
+          // fixed from the two-digit widest time, but a
+          // one-digit hour's text is narrower and needs less
+          // shrink), so the shrunk clock clears the sheet at
+          // every second, not just the one on screen when the
+          // picker opened. The
           // measured width is unscaled first, in case a shrink
           // is already applied (a resize, or the hour gaining
           // or losing a digit, while the picker is open).
@@ -3488,10 +3649,23 @@
       }
 
       /* ---------- settings ---------- */
+      // Offset as HTML: the digits sit in the element's .num
+      // weight (one step thinner than before), while the
+      // Japanese (補正 / 秒 / 補正なし) keeps its old weight.
+      function offsetTextHtml(tenths) {
+        if (tenths === 0) return '<span class="jp-keep">補正なし</span>';
+        return (
+          (tenths > 0 ? "+" : "−") +
+          (Math.abs(tenths) / 10).toFixed(1) +
+          '<span class="jp-keep">秒</span>'
+        );
+      }
       function renderOffset() {
         offsetBadgeRowEl.hidden = offsetTenths === 0;
-        offsetBadgeEl.textContent = "補正 " + offsetText(offsetTenths);
-        offsetTextEl.textContent = offsetText(offsetTenths);
+        offsetBadgeEl.innerHTML =
+          '<span class="jp-keep">補正 </span>' +
+          offsetTextHtml(offsetTenths);
+        offsetTextEl.innerHTML = offsetTextHtml(offsetTenths);
         offsetTextEl.classList.toggle("nonzero", offsetTenths !== 0);
         resetOffsetBtn.hidden = offsetTenths === 0;
       }
@@ -3610,8 +3784,8 @@
         if (isDisplay) {
           nextCardSig = "";
           rowStateSig = "";
-          // The hour may have gained a digit while the clock
-          // was hidden behind settings; refit before showing.
+          // Refit before showing: the offset badge row may
+          // have appeared or gone while in settings.
           fitClockSize();
           tick();
           updateScrollbar();
@@ -3678,7 +3852,7 @@
           parts.push(
             '<text x="' + (100 + 69 * Math.sin(numAngle)).toFixed(2) +
               '" y="' + (100 - 69 * Math.cos(numAngle)).toFixed(2) +
-              '" fill="#ffffff" font-size="17" font-weight="700" ' +
+              '" fill="#ffffff" font-size="17" font-weight="600" ' +
               'text-anchor="middle" dominant-baseline="central">' +
               n +
               "</text>"
@@ -3865,9 +4039,9 @@
         if (clockChanged) {
           clockSig = text;
           clockEl.textContent = text;
-          // Before the NEXT card renders, so a size change (the
-          // hour gaining a digit) is already in effect for the
-          // frame height and the countdown fitting below.
+          // Before the NEXT card renders, so the fitted size
+          // is already in effect for the frame height and the
+          // countdown fitting below.
           fitClockSize();
           clockEl.setAttribute("aria-label", "現在時刻 " + text);
           if (analogOn) {
