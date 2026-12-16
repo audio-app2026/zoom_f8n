@@ -75,7 +75,7 @@
       }
 
       #app {
-        background: radial-gradient(circle at 50% 0%, #161622 0%, var(--bg) 65%);
+        background: radial-gradient(ellipse 110% 45% at 50% 6%, #161622 0%, rgba(16, 16, 24, 0.55) 55%, var(--bg) 100%);
         color: var(--text);
       }
       #app.display-mode {
@@ -90,77 +90,29 @@
         min-height: 100svh;
       }
       .safe-top {
-        height: env(safe-area-inset-top, 0px);
+        height: calc(env(safe-area-inset-top, 0px) + 3.6rem);
+        background: transparent;
         flex-shrink: 0;
+      }
+      @media (orientation: landscape) and (max-height: 600px) {
+        .safe-top {
+          height: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+        }
       }
 
-      /* ---------- Top Status Bar ---------- */
-      .status-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        padding: 0.5rem 0.25rem 0.25rem;
-        flex-shrink: 0;
-      }
-      .brand-title {
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        font-size: 0.8125rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        color: var(--text);
-      }
-      .brand-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--red);
-        box-shadow: 0 0 8px var(--red);
-        animation: live-pulse 2s infinite;
-      }
-      @keyframes live-pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.45; }
-      }
-      .status-controls {
-        display: flex;
-        align-items: center;
-        gap: 0.375rem;
-      }
       .adj-pill {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 3.7rem);
+        right: calc(env(safe-area-inset-right, 0px) + 0.75rem);
+        z-index: 20;
         border-radius: 0.4rem;
         border: 1px solid rgba(255, 176, 32, 0.4);
-        background: rgba(255, 176, 32, 0.12);
+        background: rgba(255, 176, 32, 0.14);
         padding: 0.2rem 0.5rem;
         font-size: 0.75rem;
         font-weight: 700;
         color: var(--amber);
         white-space: nowrap;
-      }
-      .quick-icon-btn {
-        display: grid;
-        place-items: center;
-        width: 32px;
-        height: 28px;
-        border-radius: 0.45rem;
-        background: var(--surface-2);
-        border: 1px solid var(--border);
-        color: var(--dim);
-        transition: all 0.15s ease;
-      }
-      .quick-icon-btn svg {
-        width: 15px;
-        height: 15px;
-      }
-      .quick-icon-btn.active {
-        background: rgba(47, 123, 255, 0.18);
-        border-color: rgba(47, 123, 255, 0.5);
-        color: #60a5fa;
-      }
-      .quick-icon-btn:active {
-        transform: scale(0.94);
       }
 
       /* ---------- Main Layout ---------- */
@@ -218,7 +170,7 @@
         background: linear-gradient(180deg, rgba(28, 28, 38, 0.92) 0%, rgba(16, 16, 24, 0.96) 100%);
         box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         padding: 0.875rem 1rem 0.75rem;
-        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        transition: none;
       }
       .next-card.stage-warn {
         border-color: rgba(255, 149, 0, 0.55);
@@ -362,16 +314,21 @@
         opacity: 0.75;
       }
 
-      @keyframes cue-pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.4; }
+      .cue-pulse { animation: none; }
+      .next-card.cue-blink-on {
+        background: linear-gradient(180deg, rgba(255, 59, 48, 0.58) 0%, rgba(160, 20, 20, 0.72) 100%);
+        border-color: #ff3b30;
+        box-shadow: 0 0 42px rgba(255, 59, 48, 0.7);
       }
-      .cue-pulse { animation: cue-pulse 0.9s ease-in-out infinite; }
-      @keyframes zero-flash {
-        0% { background: rgba(255, 59, 48, 0.55); }
-        100% { background: rgba(16, 16, 24, 0.96); }
+      .next-card.cue-blink-off {
+        background: linear-gradient(180deg, rgba(28, 28, 38, 0.92) 0%, rgba(16, 16, 24, 0.96) 100%);
+        border-color: rgba(255, 59, 48, 0.35);
+        box-shadow: none;
       }
-      .zero-flash { animation: zero-flash 0.8s ease-out 3; }
+      .remaining.cue-final.is-off {
+        opacity: 0.15;
+        text-shadow: none;
+      }
 
       /* ---------- Timeline Cue List ---------- */
       .list-section {
@@ -901,10 +858,9 @@
           display: grid;
           max-width: none;
           grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-          grid-template-rows: auto minmax(0, 1fr) auto;
+          grid-template-rows: minmax(0, 1fr) auto;
           column-gap: 0.875rem;
         }
-        .status-bar { grid-column: span 2; }
         .left-col { justify-content: center; }
         .list-section { margin-top: 0; }
         .bottom-nav { grid-column: span 2; }
@@ -921,11 +877,10 @@
           display: grid;
           max-width: 96rem;
           grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
-          grid-template-rows: auto minmax(0, 1fr) auto;
+          grid-template-rows: minmax(0, 1fr) auto;
           column-gap: 2rem;
           padding: 1rem 2rem 1.5rem;
         }
-        .status-bar { grid-column: span 2; }
         .left-col { justify-content: center; }
         .list-section { margin-top: 0; }
         .bottom-nav { grid-column: span 2; max-width: 32rem; margin-left: auto; margin-right: auto; width: 100%; }
@@ -939,36 +894,7 @@
       <div class="safe-top" aria-hidden="true"></div>
 
       <main id="mainView">
-        <!-- Top Status Bar -->
-        <header class="status-bar">
-          <div class="brand-title">
-            <span class="brand-dot" aria-hidden="true"></span>
-            <span>STUDIO CUE</span>
-          </div>
-          <div class="status-controls">
-            <button type="button" id="adjPillBtn" class="num adj-pill" hidden>+0.0s ADJ</button>
-            <button type="button" id="quickSoundBtn" class="quick-icon-btn" aria-label="音の切り替え" title="音">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-              </svg>
-            </button>
-            <button type="button" id="quickVibrateBtn" class="quick-icon-btn" aria-label="バイブの切り替え" title="バイブ">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="6" y="3" width="12" height="18" rx="2"></rect>
-                <path d="M2 8v8"></path>
-                <path d="M22 8v8"></path>
-              </svg>
-            </button>
-            <button type="button" id="quickWakeBtn" class="quick-icon-btn" aria-label="画面スリープ防止の切り替え" title="画面OFFにしない">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-            </button>
-          </div>
-        </header>
+        <button type="button" id="adjPillBtn" class="num adj-pill" hidden>+0.0s ADJ</button>
 
         <!-- Left / Top Display Column -->
         <div class="left-col">
@@ -1210,7 +1136,7 @@
       function renderNextCard(ctx) {
         var sig;
         if (ctx.showFinal && ctx.finalCue) {
-          sig = "final|" + ctx.finalKey + "|" + ctx.finalNumber + "|" + ctx.finalCue.label;
+          sig = "final|" + ctx.finalKey + "|" + ctx.finalNumber + "|" + (ctx.cueBlinkOn ? "1" : "0") + "|" + ctx.finalCue.label;
         } else if (ctx.nextCue) {
           sig = "next|" + ctx.nextCue.id + "|" + ctx.nextCue.label + "|" +
             ctx.nextCue.timeText + "|" + ctx.nextRemainingSec + "|" + Math.round(ctx.progressPct);
@@ -1226,8 +1152,12 @@
           var badge = dateBadge(ctx.finalCue, ctx.todayKey);
           var card = document.createElement("button");
           card.type = "button";
-          card.className = "next-card stage-critical" + (isCue ? " zero-flash" : "");
+          var blinkCls = isCue ? (ctx.cueBlinkOn ? " cue-blink-on" : " cue-blink-off") : "";
+          card.className = "next-card stage-critical" + blinkCls;
           card.setAttribute("aria-label", "カウントダウン表示を閉じる");
+          var numCls = isCue
+            ? ("cue-final" + (ctx.cueBlinkOn ? "" : " is-off"))
+            : "red is-critical-num";
           card.innerHTML =
             '<div class="next-card-top">' +
               '<div class="next-meta">' +
@@ -1241,7 +1171,7 @@
               '</div>' +
             '</div>' +
             '<div class="remaining-wrap">' +
-              '<span class="num remaining ' + (isCue ? 'cue-final cue-pulse' : 'red is-critical-num cue-pulse') + '">' + mainStr + '</span>' +
+              '<span class="num remaining ' + numCls + '">' + mainStr + '</span>' +
               '<div class="remaining-caption">' + (isCue ? 'ACTION / ON AIR' : 'CRITICAL COUNTDOWN') + '</div>' +
             '</div>' +
             '<div class="progress-track"><div class="progress-fill critical" style="width:' + (isCue ? 0 : (ctx.finalNumber * 10)) + '%"></div></div>';
@@ -1261,7 +1191,7 @@
           var isWarn = !isCritical && ctx.nextRemainingSec <= 60;
           var cardStage = isCritical ? "stage-critical" : isWarn ? "stage-warn" : "";
           var remCls = isCritical
-            ? "remaining red is-critical-num cue-pulse"
+            ? "remaining red is-critical-num"
             : isWarn
               ? "remaining orange"
               : "remaining";
@@ -1831,11 +1761,7 @@
         btn.setAttribute("aria-checked", String(on));
         btn.querySelector(".toggle-switch").classList.toggle("on", on);
       }
-      function syncQuickButtons() {
-        document.getElementById("quickSoundBtn").classList.toggle("active", soundOn);
-        document.getElementById("quickVibrateBtn").classList.toggle("active", vibrateOn);
-        document.getElementById("quickWakeBtn").classList.toggle("active", wakeOn);
-      }
+      function syncQuickButtons() {}
       function ensureAudio() {
         if (!audioCtx) {
           try { audioCtx = new AudioContext(); } catch (e) { audioCtx = null; }
@@ -1867,9 +1793,7 @@
       document.getElementById("soundToggle").addEventListener("click", toggleSound);
       document.getElementById("vibrateToggle").addEventListener("click", toggleVibrate);
       document.getElementById("wakeToggle").addEventListener("click", toggleWake);
-      document.getElementById("quickSoundBtn").addEventListener("click", toggleSound);
-      document.getElementById("quickVibrateBtn").addEventListener("click", toggleVibrate);
-      document.getElementById("quickWakeBtn").addEventListener("click", toggleWake);
+
 
       document.addEventListener("pointerdown", function () {
         if (soundOn) ensureAudio();
@@ -1927,15 +1851,15 @@
         for (var i = 0; i < 60; i++) {
           var isHour = i % 5 === 0;
           var angle = (i * 6 * Math.PI) / 180;
-          var inner = isHour ? 82 : 89;
+          var inner = isHour ? 87 : 89;
           var outer = 93;
           parts.push(
             '<line x1="' + (100 + inner * Math.sin(angle)).toFixed(2) +
             '" y1="' + (100 - inner * Math.cos(angle)).toFixed(2) +
             '" x2="' + (100 + outer * Math.sin(angle)).toFixed(2) +
             '" y2="' + (100 - outer * Math.cos(angle)).toFixed(2) +
-            '" stroke="' + (isHour ? "#ffb020" : "#6c6c7d") +
-            '" stroke-width="' + (isHour ? 3 : 1.2) + '" stroke-linecap="round" />'
+            '" stroke="' + (isHour ? "#ffffff" : "#6c6c7d") +
+            '" stroke-width="' + (isHour ? 2.6 : 1.2) + '" stroke-linecap="round" />'
           );
         }
         for (var n = 1; n <= 12; n++) {
@@ -2049,7 +1973,7 @@
         var finalCue = null;
         for (var j = 0; j < timedCues.length; j++) {
           var remaining = targetMs(timedCues[j]) - adjustedMs;
-          if (remaining <= 10000 && remaining > -3500) {
+          if (remaining <= 10000 && remaining > -5000) {
             finalCue = timedCues[j];
             break;
           }
@@ -2059,6 +1983,8 @@
         var showFinal = finalCue !== null && dismissedKey !== finalKey;
         var finalRemaining = finalCue ? targetMs(finalCue) - adjustedMs : 0;
         var finalNumber = finalRemaining > 0 ? Math.ceil(finalRemaining / 1000) : 0;
+        var cueElapsedMs = finalRemaining <= 0 ? -finalRemaining : 0;
+        var cueBlinkOn = finalRemaining <= 0 && cueElapsedMs < 5000 && (cueElapsedMs % 1000) < 500;
         var nextRemainingMs = nextCue ? Math.max(0, targetMs(nextCue) - adjustedMs) : 0;
         var nextRemainingSec = Math.ceil(nextRemainingMs / 1000);
 
@@ -2079,7 +2005,8 @@
           finalCue: finalCue,
           finalKey: finalKey,
           showFinal: showFinal,
-          finalNumber: finalNumber
+          finalNumber: finalNumber,
+          cueBlinkOn: cueBlinkOn
         });
 
         applyRowStates(false);
