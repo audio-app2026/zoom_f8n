@@ -682,20 +682,24 @@
         border-top: 1px solid rgba(255, 255, 255, 0.1);
         padding-right: 0.75rem;
       }
+      /* A step tighter than before the preset button joined
+         this row, so イベント追加 stays on one line beside
+         the three icon buttons even on a narrow phone. */
       #addBtn {
         display: flex;
         min-width: 0;
         flex: 1;
         align-items: center;
-        gap: 1rem;
-        padding: 1rem;
+        gap: 0.625rem;
+        padding: 1rem 0.5rem 1rem 0.875rem;
         text-align: left;
-        font-size: 22px;
+        white-space: nowrap;
+        font-size: 20px;
         font-weight: 500;
         color: #0a84ff;
       }
-      #addBtn .plus { font-size: 1.875rem; font-weight: 300; line-height: 1; }
-      #analogBtn, #gearBtn {
+      #addBtn .plus { font-size: 1.625rem; font-weight: 300; line-height: 1; }
+      #presetBtn, #analogBtn, #gearBtn {
         display: grid;
         height: 2.75rem;
         width: 2.75rem;
@@ -705,8 +709,13 @@
         background: var(--surface-2);
         color: var(--dim);
       }
-      #analogBtn:active, #gearBtn:active { color: var(--text); }
-      #analogBtn svg, #gearBtn svg { height: 1.5rem; width: 1.5rem; }
+      #presetBtn:active, #analogBtn:active, #gearBtn:active {
+        color: var(--text);
+      }
+      #presetBtn svg, #analogBtn svg, #gearBtn svg {
+        height: 1.5rem;
+        width: 1.5rem;
+      }
       /* While the analog clock is showing, its button stays lit
          so it reads as the way back to the event list. */
       #analogBtn[aria-pressed="true"] {
@@ -994,6 +1003,251 @@
         );
       }
 
+      /* ---------- preset sheet ---------- */
+      /* Named presets of the whole event list, saved apart from
+         the list itself so the blank-five startup reset never
+         touches them. The sheet follows the time picker's look:
+         a dark sheet rising from the bottom on phones, centred
+         on wider screens, over the event list in iPhone
+         landscape. Its height is capped and only the preset
+         list inside scrolls, so the save button / name form at
+         the top stays put however many presets there are; the
+         overlay itself is sized to the visual viewport in
+         openPresets(), so when the keyboard opens for the name
+         input the sheet's bottom edge rides up above it and
+         the list area is what shrinks. */
+      .preset-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.35);
+        overscroll-behavior: contain;
+      }
+      .preset-sheet {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 26rem;
+        max-height: min(620px, 100%);
+        overflow: hidden;
+        border-radius: 1.5rem 1.5rem 0 0;
+        background: #232327;
+        color: var(--text);
+        outline: none;
+      }
+      .preset-header {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1rem 0.5rem;
+      }
+      .preset-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
+      .preset-close {
+        display: grid;
+        height: 2.25rem;
+        width: 2.25rem;
+        flex-shrink: 0;
+        place-items: center;
+        border-radius: 9999px;
+        background: var(--surface-2);
+        font-size: 1.25rem;
+        line-height: 1;
+        color: var(--dim);
+      }
+      .preset-close:active { color: var(--text); }
+      .preset-save-area {
+        flex-shrink: 0;
+        padding: 0.5rem 1rem 0;
+      }
+      .preset-save-current {
+        width: 100%;
+        height: 50px;
+        border-radius: 0.75rem;
+        background: #0a84ff;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: #fff;
+      }
+      .preset-save-current:active { background: #0070e0; }
+      .preset-save-current:disabled { opacity: 0.35; }
+      .preset-hint {
+        margin: 0.5rem 0 0;
+        text-align: center;
+        font-size: 0.8125rem;
+        color: var(--dim);
+      }
+      .preset-status {
+        margin: 0.5rem 0 0;
+        text-align: center;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--green);
+      }
+      .preset-status.error { color: var(--red); }
+      .preset-name-label {
+        display: block;
+        margin-bottom: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--dim);
+      }
+      .preset-name-input {
+        width: 100%;
+        height: 50px;
+        border: none;
+        border-radius: 0.75rem;
+        background: #34343a;
+        padding: 0 0.875rem;
+        /* 17px keeps iOS from zooming in on focus. */
+        font-size: 17px;
+        outline: none;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      .preset-name-input:focus {
+        box-shadow: 0 0 0 2px var(--green);
+      }
+      .preset-name-input::placeholder { color: var(--dim); }
+      .preset-list-head {
+        flex-shrink: 0;
+        padding: 1rem 1rem 0.25rem;
+      }
+      .preset-list-head p {
+        margin: 0;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--dim);
+      }
+      .preset-list {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 0 0.5rem calc(
+          0.75rem + max(
+            env(safe-area-inset-bottom, 0px),
+            var(--bottom-padding, 0px)
+          )
+        );
+      }
+      .preset-row {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+      .preset-row + .preset-row {
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .preset-load {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        align-items: center;
+        gap: 0.5rem;
+        border-radius: 0.75rem;
+        padding: 0.75rem 0.5rem;
+        text-align: left;
+      }
+      .preset-load:active { background: #2c2c32; }
+      .preset-name {
+        min-width: 0;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 1.0625rem;
+        font-weight: 600;
+      }
+      .preset-count {
+        flex-shrink: 0;
+        white-space: nowrap;
+        font-size: 0.875rem;
+        color: var(--dim);
+      }
+      .preset-chevron {
+        flex-shrink: 0;
+        font-size: 1.25rem;
+        line-height: 1;
+        color: var(--dim);
+      }
+      .preset-delete {
+        flex-shrink: 0;
+        border-radius: 0.75rem;
+        padding: 0.75rem 0.625rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: var(--red);
+      }
+      .preset-delete:active { background: rgba(255, 59, 48, 0.14); }
+      .preset-empty {
+        margin: 0;
+        padding: 1.5rem 1rem 2rem;
+        text-align: center;
+        color: var(--dim);
+      }
+
+      /* Confirmation over the preset sheet (overwrite / load /
+         delete). Centred in the full viewport; the name input
+         is blurred before it opens, so the keyboard is already
+         closing and never covers it. */
+      .preset-confirm-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.45);
+        overscroll-behavior: contain;
+      }
+      .preset-confirm-card {
+        width: 100%;
+        max-width: 22rem;
+        border-radius: 1.25rem;
+        background: #2c2c32;
+        padding: 1.25rem;
+        box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+        color: var(--text);
+      }
+      .preset-confirm-title {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 700;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+      }
+      .preset-confirm-body {
+        margin: 0.5rem 0 0;
+        font-size: 0.9375rem;
+        line-height: 1.5;
+        color: var(--dim);
+      }
+      .preset-confirm-actions {
+        margin-top: 1.25rem;
+        display: flex;
+        gap: 0.625rem;
+      }
+      .preset-confirm-ok {
+        flex: 1;
+        height: 50px;
+        border-radius: 0.75rem;
+        background: var(--green);
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: #000;
+      }
+      .preset-confirm-ok:active { background: #28b84c; }
+      .preset-confirm-ok.danger {
+        background: var(--red);
+        color: #fff;
+      }
+      .preset-confirm-ok.danger:active { background: #d92c22; }
+
       /* ---------- sm and up ---------- */
       @media (min-width: 640px) {
         .next-header { column-gap: 0.75rem; }
@@ -1013,6 +1267,11 @@
         .offset-btn { font-size: 1.125rem; }
         .picker-overlay { align-items: center; }
         .picker-sheet { border-radius: 1.5rem; }
+        .preset-overlay { align-items: center; }
+        .preset-sheet {
+          border-radius: 1.5rem;
+          max-height: min(620px, calc(100% - 3rem));
+        }
       }
 
       /* ---------- iPad: picker sheet flush with the bottom ---------- */
@@ -1029,6 +1288,13 @@
         (hover: none) and (pointer: coarse) {
         .picker-overlay { align-items: flex-end; }
         .picker-sheet { border-radius: 1.5rem 1.5rem 0 0; }
+        /* The preset sheet sits flush with the bottom on iPad
+           too, like the picker. */
+        .preset-overlay { align-items: flex-end; }
+        .preset-sheet {
+          border-radius: 1.5rem 1.5rem 0 0;
+          max-height: min(620px, 100%);
+        }
       }
 
       /* ---------- iPhone landscape: two columns ---------- */
@@ -1153,6 +1419,32 @@
         .picker-key { height: 36px; font-size: 20px; }
         .picker-actions { margin-top: 0.5rem; }
         .picker-cancel, .picker-done { height: 38px; font-size: 1rem; }
+
+        /* iPhone landscape only: the preset sheet sits at the
+           right edge over the event list, like the picker, so
+           the clock stays visible on the left. Compact enough
+           that the header, the save button / name form, and a
+           few preset rows fit the short height; with the
+           keyboard open the overlay shrinks to the visual
+           viewport and the preset list is what gives up its
+           height. */
+        .preset-overlay {
+          align-items: center;
+          justify-content: flex-end;
+          padding: 0.5rem calc(0.5rem + env(safe-area-inset-right, 0px))
+            0.5rem 0.5rem;
+        }
+        .preset-sheet {
+          max-width: 24rem;
+          max-height: 100%;
+          border-radius: 1.5rem;
+        }
+        .preset-header { padding: 0.75rem 1rem 0.25rem; }
+        .preset-save-current, .preset-name-input { height: 44px; }
+        .preset-list-head { padding-top: 0.75rem; }
+        .preset-load { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .preset-delete { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .preset-confirm-ok { height: 44px; }
       }
 
       /* ---------- iPhone portrait: whole screen 40px lower ---------- */
@@ -1441,6 +1733,9 @@
         .picker-colon { font-size: 19px; }
         .picker-key { height: 32px; font-size: 18px; }
         .picker-cancel, .picker-done { height: 34px; }
+        .preset-header { padding-top: 0.5rem; }
+        .preset-save-current, .preset-name-input { height: 40px; }
+        .preset-confirm-ok { height: 40px; }
       }
 
       /* ---------- desktop (PC browser) layout ---------- */
@@ -1542,7 +1837,7 @@
         .time-pill { width: 9.5rem; font-size: 1.625rem; }
         .label-input { font-size: 1.5rem; }
         .label-input::placeholder { font-size: 1.5rem; }
-        #addBtn { padding: 1.25rem; font-size: 1.5rem; }
+        #addBtn { gap: 1rem; padding: 1.25rem; font-size: 1.5rem; }
         #editError { grid-column: span 2; }
 
         /* Settings: the two sections side by side, like iPhone
@@ -1582,6 +1877,17 @@
         .picker-seg { font-size: 36px; }
         .picker-key { height: 46px; }
         .picker-cancel, .picker-done { height: 46px; }
+
+        /* Presets on desktop: a centred sheet, a little wider
+           and taller than on phones, with the same shadow as
+           the picker sheet. */
+        .preset-overlay { align-items: center; }
+        .preset-sheet {
+          max-width: 28rem;
+          max-height: min(660px, calc(100% - 4rem));
+          border-radius: 1.5rem;
+          box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+        }
       }
 
       /* Mouse hover feedback and a visible keyboard focus ring,
@@ -1591,7 +1897,7 @@
         .label-input:hover { background: #2c2c32; }
         .label-input:focus { background: #34343a; }
         #addBtn:hover { color: #409cff; }
-        #analogBtn:hover, #gearBtn:hover {
+        #presetBtn:hover, #analogBtn:hover, #gearBtn:hover {
           background: #2a2a31;
           color: var(--text);
         }
@@ -1608,8 +1914,16 @@
         .picker-seg.active:hover { background: rgba(48, 209, 88, 0.22); }
         .picker-done:hover { background: #3ddc6a; }
         .picker-done:disabled:hover { background: var(--green); }
+        .preset-save-current:hover { background: #409cff; }
+        .preset-save-current:disabled:hover { background: #0a84ff; }
+        .preset-close:hover { color: var(--text); }
+        .preset-load:hover { background: #2c2c32; }
+        .preset-delete:hover { background: rgba(255, 59, 48, 0.14); }
+        .preset-confirm-ok:hover { background: #3ddc6a; }
+        .preset-confirm-ok.danger:hover { background: #ff5147; }
         #backBtn:hover { opacity: 0.7; }
-        button:focus-visible, .label-input:focus-visible {
+        button:focus-visible, .label-input:focus-visible,
+        .preset-name-input:focus-visible {
           outline: 2px solid var(--accent);
           outline-offset: 2px;
         }
@@ -1646,6 +1960,24 @@
           <div class="add-row">
             <button type="button" id="addBtn">
               <span class="plus" aria-hidden="true">＋</span>イベント追加
+            </button>
+            <button
+              type="button"
+              id="presetBtn"
+              aria-label="プリセット"
+              title="プリセット"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 3.5h12a.5.5 0 0 1 .5.5v16.5L12 16l-6.5 4.5V4a.5.5 0 0 1 .5-.5z" />
+              </svg>
             </button>
             <button
               type="button"
@@ -1732,6 +2064,7 @@
     </div>
 
     <div id="pickerRoot"></div>
+    <div id="presetRoot"></div>
     <script>
       "use strict";
 
@@ -4518,6 +4851,494 @@
         updateScrollbar();
         openPicker(cue.id);
       });
+
+      /* ---------- presets ---------- */
+      // Named presets of the whole event list: save the current
+      // list under a name, as many as needed, and load one back
+      // later. Presets live under their own storage key, apart
+      // from the list itself, so the blank-five startup reset
+      // (loadCues) never touches them and they persist across
+      // sessions in this browser, like the settings. Only
+      // entered rows are saved — a row with a time, a name, or
+      // both; blank rows are left out. Loading replaces the
+      // list with the preset's events dated today (the same
+      // date a freshly entered time gets), padded with blank
+      // rows back up to five when the preset has fewer.
+      var PRESETS_KEY = "cue-presets";
+      var presetBtn = document.getElementById("presetBtn");
+      var presetCleanup = null;
+
+      function enteredCues() {
+        return sortedCues().filter(function (cue) {
+          return cue.timeText || cue.label;
+        });
+      }
+      function loadPresets() {
+        var parsed;
+        try {
+          parsed = JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]");
+        } catch (e) {
+          return [];
+        }
+        if (!Array.isArray(parsed)) return [];
+        var presets = [];
+        parsed.forEach(function (preset) {
+          if (!preset || typeof preset.name !== "string") return;
+          var name = preset.name.trim();
+          if (!name || !Array.isArray(preset.items)) return;
+          var items = [];
+          preset.items.forEach(function (item) {
+            if (!item) return;
+            var timeText =
+              typeof item.timeText === "string" &&
+              /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(item.timeText)
+                ? item.timeText
+                : "";
+            var label = typeof item.label === "string" ? item.label : "";
+            if (timeText || label) {
+              items.push({ timeText: timeText, label: label });
+            }
+          });
+          if (items.length === 0) return;
+          presets.push({
+            id:
+              typeof preset.id === "string" && preset.id
+                ? preset.id
+                : name,
+            name: name,
+            items: items,
+          });
+        });
+        return presets;
+      }
+      function storePresets(presets) {
+        try {
+          localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function openPresets() {
+        if (presetCleanup) return;
+        closePicker();
+        if (openCueId !== null) setOpenCue(openCueId, false);
+        clearEditError();
+        var presets = loadPresets();
+
+        var root = document.getElementById("presetRoot");
+        var overlay = document.createElement("div");
+        overlay.className = "preset-overlay";
+        var sheet = document.createElement("div");
+        sheet.className = "preset-sheet";
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        sheet.setAttribute("aria-label", "プリセット");
+        sheet.setAttribute("tabindex", "-1");
+        sheet.innerHTML =
+          '<div class="preset-header">' +
+          '<h2 class="preset-title">プリセット</h2>' +
+          '<button type="button" class="preset-close" data-close ' +
+          'aria-label="閉じる"><span aria-hidden="true">×</span></button>' +
+          "</div>" +
+          '<div class="preset-save-area">' +
+          '<button type="button" class="preset-save-current" ' +
+          "data-save-current>現在のリストを保存</button>" +
+          '<form data-name-form hidden>' +
+          '<label class="preset-name-label" for="presetNameInput">' +
+          "プリセット名</label>" +
+          '<input class="preset-name-input" id="presetNameInput" ' +
+          'type="text" maxlength="40" autocomplete="off" ' +
+          'enterkeyhint="done" placeholder="例：ジョブチューン" />' +
+          '<div class="picker-actions">' +
+          '<button type="button" class="picker-cancel" ' +
+          "data-name-cancel>キャンセル</button>" +
+          '<button type="submit" class="picker-done" data-name-save ' +
+          "disabled>保存</button>" +
+          "</div></form>" +
+          '<p class="preset-hint" data-hint></p>' +
+          '<p class="preset-status" data-status role="status" hidden></p>' +
+          "</div>" +
+          '<div class="preset-list-head"><p>保存済みプリセット</p></div>' +
+          '<div class="preset-list" data-preset-list></div>';
+        overlay.appendChild(sheet);
+        root.appendChild(overlay);
+
+        var closeBtn = sheet.querySelector("[data-close]");
+        var saveCurrentBtn = sheet.querySelector("[data-save-current]");
+        var nameForm = sheet.querySelector("[data-name-form]");
+        var nameInput = sheet.querySelector("#presetNameInput");
+        var nameCancelBtn = sheet.querySelector("[data-name-cancel]");
+        var nameSaveBtn = sheet.querySelector("[data-name-save]");
+        var hintEl = sheet.querySelector("[data-hint]");
+        var statusEl = sheet.querySelector("[data-status]");
+        var listEl = sheet.querySelector("[data-preset-list]");
+        var composing = false;
+        var confirmCancel = null;
+
+        function setStatus(message, isError) {
+          statusEl.textContent = message;
+          statusEl.hidden = !message;
+          statusEl.classList.toggle("error", Boolean(isError));
+        }
+        function updateSaveCurrent() {
+          var count = enteredCues().length;
+          saveCurrentBtn.disabled = count === 0;
+          hintEl.textContent =
+            count === 0
+              ? "入力済みのイベントがありません"
+              : "空欄行は保存されません";
+        }
+        function focusEl(el) {
+          if (!el) return;
+          try {
+            el.focus({ preventScroll: true });
+          } catch (e) {
+            el.focus();
+          }
+        }
+
+        /* ----- confirmation over the sheet ----- */
+        function askConfirm(options) {
+          if (confirmCancel) confirmCancel(false);
+          var confirmOverlay = document.createElement("div");
+          confirmOverlay.className = "preset-confirm-overlay";
+          var card = document.createElement("div");
+          card.className = "preset-confirm-card";
+          card.setAttribute("role", "alertdialog");
+          card.setAttribute("aria-modal", "true");
+          card.setAttribute("aria-label", options.title);
+          var titleEl = document.createElement("p");
+          titleEl.className = "preset-confirm-title";
+          titleEl.textContent = options.title;
+          var bodyEl = document.createElement("p");
+          bodyEl.className = "preset-confirm-body";
+          bodyEl.textContent = options.body;
+          var actions = document.createElement("div");
+          actions.className = "preset-confirm-actions";
+          var cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "picker-cancel";
+          cancelBtn.textContent = "キャンセル";
+          var okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className =
+            "preset-confirm-ok" + (options.danger ? " danger" : "");
+          okBtn.textContent = options.okLabel;
+          actions.appendChild(cancelBtn);
+          actions.appendChild(okBtn);
+          card.appendChild(titleEl);
+          card.appendChild(bodyEl);
+          card.appendChild(actions);
+          confirmOverlay.appendChild(card);
+          root.appendChild(confirmOverlay);
+
+          function dismiss(refocus) {
+            confirmOverlay.remove();
+            if (confirmCancel === dismiss) confirmCancel = null;
+            if (refocus) focusEl(options.returnFocusEl);
+          }
+          confirmCancel = dismiss;
+          confirmOverlay.addEventListener("click", function () {
+            dismiss(true);
+          });
+          card.addEventListener("click", function (e) {
+            e.stopPropagation();
+          });
+          cancelBtn.addEventListener("click", function () {
+            dismiss(true);
+          });
+          okBtn.addEventListener("click", function () {
+            dismiss(false);
+            options.onOk();
+          });
+          focusEl(cancelBtn);
+        }
+
+        /* ----- save ----- */
+        function showNameForm() {
+          setStatus("");
+          saveCurrentBtn.hidden = true;
+          nameForm.hidden = false;
+          nameSaveBtn.disabled = !nameInput.value.trim();
+          // Synchronous focus inside the tap, so the keyboard
+          // opens with the form.
+          nameInput.focus();
+        }
+        function hideNameForm(clear) {
+          nameForm.hidden = true;
+          saveCurrentBtn.hidden = false;
+          if (clear) nameInput.value = "";
+          updateSaveCurrent();
+        }
+        function writePreset(name, items, existingIndex) {
+          var next = presets.slice();
+          var preset = {
+            id:
+              existingIndex >= 0
+                ? presets[existingIndex].id
+                : Date.now().toString(36) +
+                  "-" +
+                  Math.random().toString(36).slice(2, 8),
+            name: name,
+            items: items,
+          };
+          if (existingIndex >= 0) next[existingIndex] = preset;
+          else next.push(preset);
+          if (!storePresets(next)) {
+            setStatus("保存できませんでした。", true);
+            return;
+          }
+          presets = next;
+          hideNameForm(true);
+          renderPresetList();
+          setStatus("「" + name + "」を保存しました");
+          focusEl(saveCurrentBtn);
+        }
+        function saveCurrentAs(name) {
+          var items = enteredCues().map(function (cue) {
+            return { timeText: cue.timeText, label: cue.label };
+          });
+          if (items.length === 0) {
+            updateSaveCurrent();
+            return;
+          }
+          var existingIndex = -1;
+          for (var i = 0; i < presets.length; i++) {
+            if (presets[i].name === name) {
+              existingIndex = i;
+              break;
+            }
+          }
+          if (existingIndex >= 0) {
+            askConfirm({
+              title: "「" + name + "」は既にあります",
+              body: "現在のリストで上書きしますか？",
+              okLabel: "上書きする",
+              danger: false,
+              returnFocusEl: nameInput,
+              onOk: function () {
+                writePreset(name, items, existingIndex);
+              },
+            });
+          } else {
+            writePreset(name, items, -1);
+          }
+        }
+
+        /* ----- load / delete ----- */
+        function applyPreset(preset) {
+          var today = dateKey(new Date(adjustedNowMs()));
+          cues = preset.items.map(function (item) {
+            return {
+              id: nextId++,
+              targetDate: today,
+              timeText: item.timeText,
+              label: item.label,
+            };
+          });
+          while (cues.length < 5) {
+            cues.push({
+              id: nextId++,
+              targetDate: today,
+              timeText: "",
+              label: "",
+            });
+          }
+          openCueId = null;
+          dismissedKey = "";
+          lastBeepKey = "";
+          saveCues();
+          // Loading belongs to the list, so bring it back if
+          // the analog clock is showing.
+          if (analogOn) setAnalog(false);
+          renderList();
+          closePresets(true);
+          tick();
+          updateScrollbar();
+        }
+        function deletePreset(preset) {
+          var next = presets.filter(function (entry) {
+            return entry.id !== preset.id;
+          });
+          if (!storePresets(next)) {
+            setStatus("削除できませんでした。", true);
+            return;
+          }
+          presets = next;
+          setStatus("");
+          renderPresetList();
+          focusEl(sheet);
+        }
+
+        function renderPresetList() {
+          listEl.innerHTML = "";
+          if (presets.length === 0) {
+            var empty = document.createElement("p");
+            empty.className = "preset-empty";
+            empty.textContent = "保存済みプリセットはありません";
+            listEl.appendChild(empty);
+            return;
+          }
+          presets.forEach(function (preset) {
+            var row = document.createElement("div");
+            row.className = "preset-row";
+            var loadBtn = document.createElement("button");
+            loadBtn.type = "button";
+            loadBtn.className = "preset-load";
+            loadBtn.setAttribute(
+              "aria-label",
+              "「" + preset.name + "」を読み込む（" +
+                preset.items.length + "件）"
+            );
+            var nameEl = document.createElement("span");
+            nameEl.className = "preset-name";
+            nameEl.textContent = preset.name;
+            var countEl = document.createElement("span");
+            countEl.className = "preset-count";
+            countEl.textContent = preset.items.length + "件";
+            var chevronEl = document.createElement("span");
+            chevronEl.className = "preset-chevron";
+            chevronEl.setAttribute("aria-hidden", "true");
+            chevronEl.textContent = "›";
+            loadBtn.appendChild(nameEl);
+            loadBtn.appendChild(countEl);
+            loadBtn.appendChild(chevronEl);
+            loadBtn.addEventListener("click", function () {
+              if (enteredCues().length === 0) {
+                applyPreset(preset);
+                return;
+              }
+              askConfirm({
+                title: "「" + preset.name + "」を読み込みますか？",
+                body: "現在のリストは置き換えられます。",
+                okLabel: "読み込む",
+                danger: false,
+                returnFocusEl: loadBtn,
+                onOk: function () {
+                  applyPreset(preset);
+                },
+              });
+            });
+            var deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.className = "preset-delete";
+            deleteBtn.textContent = "削除";
+            deleteBtn.setAttribute(
+              "aria-label",
+              "「" + preset.name + "」を削除"
+            );
+            deleteBtn.addEventListener("click", function () {
+              askConfirm({
+                title: "「" + preset.name + "」を削除しますか？",
+                body: "このプリセットは元に戻せません。",
+                okLabel: "削除する",
+                danger: true,
+                returnFocusEl: deleteBtn,
+                onOk: function () {
+                  deletePreset(preset);
+                },
+              });
+            });
+            row.appendChild(loadBtn);
+            row.appendChild(deleteBtn);
+            listEl.appendChild(row);
+          });
+        }
+
+        /* ----- sheet plumbing ----- */
+        // Size the overlay to the visual viewport, so when the
+        // keyboard opens for the name input the sheet rides up
+        // above it instead of hiding behind it (the layout
+        // viewport does not resize: resizes-visual). Without a
+        // keyboard the visual viewport is the whole screen and
+        // the sheet keeps its usual place.
+        var visualViewport = window.visualViewport || null;
+        function fitOverlay() {
+          if (!visualViewport) return;
+          overlay.style.top = visualViewport.offsetTop + "px";
+          overlay.style.left = visualViewport.offsetLeft + "px";
+          overlay.style.width = visualViewport.width + "px";
+          overlay.style.height = visualViewport.height + "px";
+          overlay.style.right = "auto";
+          overlay.style.bottom = "auto";
+        }
+        function onKey(event) {
+          if (event.key !== "Escape") return;
+          if (confirmCancel) confirmCancel(true);
+          else if (!nameForm.hidden) {
+            hideNameForm(true);
+            focusEl(saveCurrentBtn);
+          } else closePresets(true);
+        }
+        function closePresets(returnFocus) {
+          if (presetCleanup) presetCleanup();
+          if (returnFocus) focusEl(presetBtn);
+        }
+        presetCleanup = function () {
+          if (confirmCancel) confirmCancel(false);
+          document.removeEventListener("keydown", onKey);
+          if (visualViewport) {
+            visualViewport.removeEventListener("resize", fitOverlay);
+            visualViewport.removeEventListener("scroll", fitOverlay);
+          }
+          overlay.remove();
+          presetCleanup = null;
+        };
+
+        saveCurrentBtn.addEventListener("click", showNameForm);
+        nameCancelBtn.addEventListener("click", function () {
+          hideNameForm(true);
+          focusEl(saveCurrentBtn);
+        });
+        nameInput.addEventListener("input", function () {
+          nameSaveBtn.disabled = !nameInput.value.trim();
+        });
+        nameInput.addEventListener("compositionstart", function () {
+          composing = true;
+        });
+        nameInput.addEventListener("compositionend", function () {
+          composing = false;
+          nameSaveBtn.disabled = !nameInput.value.trim();
+        });
+        nameInput.addEventListener("keydown", function (event) {
+          // Enter that confirms an IME conversion is not a save.
+          if (event.key === "Enter" && (composing || event.isComposing)) {
+            event.preventDefault();
+          }
+        });
+        nameForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          if (composing) return;
+          var name = nameInput.value.trim();
+          if (!name) return;
+          // Blur first so the keyboard is closing before any
+          // overwrite confirmation opens over the sheet.
+          nameInput.blur();
+          saveCurrentAs(name);
+        });
+        closeBtn.addEventListener("click", function () {
+          closePresets(true);
+        });
+        overlay.addEventListener("click", function () {
+          closePresets(true);
+        });
+        sheet.addEventListener("click", function (e) {
+          e.stopPropagation();
+        });
+        document.addEventListener("keydown", onKey);
+        if (visualViewport) {
+          visualViewport.addEventListener("resize", fitOverlay);
+          visualViewport.addEventListener("scroll", fitOverlay);
+        }
+
+        updateSaveCurrent();
+        renderPresetList();
+        fitOverlay();
+        focusEl(sheet);
+      }
+      presetBtn.addEventListener("click", openPresets);
 
       // Tapping anywhere outside a swiped-open row closes it.
       document.addEventListener("pointerdown", function (event) {
