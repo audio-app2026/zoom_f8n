@@ -1,0 +1,2138 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0a0f" />
+    <link rel="icon" href="data:," />
+    <title>STUDIO CUE — 標準時刻＆カウントダウン</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0a0a0f;
+        --surface: #13131b;
+        --surface-2: #1c1c26;
+        --surface-3: #262634;
+        --text: #f5f5f7;
+        --dim: #8e8e9e;
+        --border: rgba(255, 255, 255, 0.08);
+        --accent: #2f7bff;
+        --amber: #ffb020;
+        --yellow: #ffd60a;
+        --orange: #ff9500;
+        --red: #ff3b30;
+        --green: #30d158;
+        --green-glow: rgba(48, 209, 88, 0.25);
+        --amber-glow: rgba(255, 176, 32, 0.22);
+        --red-glow: rgba(255, 59, 48, 0.28);
+        --big-clock-size: clamp(44px, min(14vw, 11svh), 96px);
+        --big-countdown-size: clamp(56px, min(18vw, 14svh), 128px);
+      }
+
+      @media (orientation: landscape) and (max-height: 600px) and (min-width: 640px) and (max-width: 1023px) {
+        :root {
+          --big-clock-size: clamp(36px, min(10vw, 15svh), 72px);
+          --big-countdown-size: clamp(44px, min(12vw, 18svh), 92px);
+        }
+      }
+
+      @media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+        :root {
+          --big-clock-size: clamp(64px, min(9vw, 14svh), 128px);
+          --big-countdown-size: clamp(84px, min(12vw, 18svh), 176px);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN",
+          "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+      }
+      input { font: inherit; color: inherit; }
+      [hidden] { display: none !important; }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
+      }
+
+      #app {
+        background: radial-gradient(circle at 50% 0%, #161622 0%, var(--bg) 65%);
+        color: var(--text);
+      }
+      #app.display-mode {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        height: 100svh;
+        overflow: hidden;
+      }
+      #app.settings-mode {
+        min-height: 100vh;
+        min-height: 100svh;
+      }
+      .safe-top {
+        height: env(safe-area-inset-top, 0px);
+        flex-shrink: 0;
+      }
+
+      /* ---------- Top Status Bar ---------- */
+      .status-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.5rem 0.25rem 0.25rem;
+        flex-shrink: 0;
+      }
+      .brand-title {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.8125rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--text);
+      }
+      .brand-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--red);
+        box-shadow: 0 0 8px var(--red);
+        animation: live-pulse 2s infinite;
+      }
+      @keyframes live-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+      .status-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+      }
+      .adj-pill {
+        border-radius: 0.4rem;
+        border: 1px solid rgba(255, 176, 32, 0.4);
+        background: rgba(255, 176, 32, 0.12);
+        padding: 0.2rem 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--amber);
+        white-space: nowrap;
+      }
+      .quick-icon-btn {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 28px;
+        border-radius: 0.45rem;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--dim);
+        transition: all 0.15s ease;
+      }
+      .quick-icon-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+      .quick-icon-btn.active {
+        background: rgba(47, 123, 255, 0.18);
+        border-color: rgba(47, 123, 255, 0.5);
+        color: #60a5fa;
+      }
+      .quick-icon-btn:active {
+        transform: scale(0.94);
+      }
+
+      /* ---------- Main Layout ---------- */
+      #mainView {
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 48rem;
+        flex: 1;
+        min-height: 0;
+        padding-left: calc(0.875rem + env(safe-area-inset-left, 0px));
+        padding-right: calc(0.875rem + env(safe-area-inset-right, 0px));
+        padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 0px) + 0.625rem);
+      }
+
+      .left-col {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+
+      /* ---------- Master Clock ---------- */
+      .master-clock-box {
+        text-align: center;
+        padding: 0.35rem 0 0.65rem;
+        transition: transform 0.35s ease;
+      }
+      #clock {
+        font-size: var(--big-clock-size);
+        line-height: 1.02;
+        letter-spacing: 0.02em;
+        color: var(--amber);
+        text-shadow: 0 0 24px rgba(255, 176, 32, 0.28);
+        white-space: nowrap;
+      }
+      .master-caption {
+        margin-top: 0.25rem;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: var(--dim);
+      }
+      .master-caption span {
+        color: var(--amber);
+      }
+
+      /* ---------- NEXT Event Hero Card ---------- */
+      .next-card {
+        position: relative;
+        width: 100%;
+        flex-shrink: 0;
+        border-radius: 1.25rem;
+        border: 1.5px solid rgba(255, 176, 32, 0.35);
+        background: linear-gradient(180deg, rgba(28, 28, 38, 0.92) 0%, rgba(16, 16, 24, 0.96) 100%);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        padding: 0.875rem 1rem 0.75rem;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      }
+      .next-card.stage-warn {
+        border-color: rgba(255, 149, 0, 0.55);
+        box-shadow: 0 8px 30px var(--amber-glow);
+      }
+      .next-card.stage-critical {
+        border-color: rgba(255, 59, 48, 0.75);
+        box-shadow: 0 8px 34px var(--red-glow);
+      }
+      .next-card.stage-idle {
+        border-color: var(--border);
+        box-shadow: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 156px;
+      }
+
+      .next-card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .next-meta {
+        min-width: 0;
+        flex: 1;
+      }
+      .next-eyebrow {
+        font-size: 0.6875rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        color: var(--text);
+        opacity: 0.9;
+      }
+      .next-subline {
+        margin-top: 0.15rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--dim);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .next-subline .time-str {
+        color: var(--text);
+        font-weight: 700;
+      }
+      .next-pill-badge {
+        flex-shrink: 0;
+        border-radius: 0.375rem;
+        border: 1px solid rgba(48, 209, 88, 0.6);
+        background: rgba(48, 209, 88, 0.14);
+        padding: 0.15rem 0.5rem;
+        font-size: 0.6875rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--green);
+      }
+      .date-badge {
+        flex-shrink: 0;
+        border-radius: 0.3rem;
+        background: var(--surface-3);
+        padding: 0.1rem 0.4rem;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        color: var(--amber);
+      }
+
+      .remaining-wrap {
+        text-align: center;
+        margin: 0.35rem 0 0.25rem;
+      }
+      .remaining {
+        display: block;
+        font-size: var(--big-countdown-size);
+        line-height: 1;
+        letter-spacing: 0.02em;
+        color: var(--amber);
+        text-shadow: 0 0 26px rgba(255, 176, 32, 0.3);
+      }
+      .remaining.orange {
+        color: var(--orange);
+        text-shadow: 0 0 28px rgba(255, 149, 0, 0.38);
+      }
+      .remaining.red {
+        color: var(--red);
+        text-shadow: 0 0 32px rgba(255, 59, 48, 0.48);
+      }
+      .remaining.cue-final {
+        color: #ffffff;
+        text-shadow: 0 0 32px rgba(255, 255, 255, 0.6);
+      }
+      .remaining-caption {
+        margin-top: 0.2rem;
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        color: var(--dim);
+      }
+
+      /* Progress bar */
+      .progress-track {
+        margin-top: 0.55rem;
+        height: 7px;
+        width: 100%;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 75%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #ff9500, #ffd60a);
+        box-shadow: 0 0 10px rgba(255, 176, 32, 0.5);
+        transition: width 0.25s linear, background 0.25s ease;
+      }
+      .progress-fill.warn {
+        background: linear-gradient(90deg, #ff6b00, #ff9500);
+      }
+      .progress-fill.critical {
+        background: linear-gradient(90deg, #ff2d55, #ff3b30);
+        box-shadow: 0 0 12px rgba(255, 59, 48, 0.65);
+      }
+
+      /* Stage pills */
+      .stage-pills {
+        margin-top: 0.55rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+      }
+      .stage-pill {
+        border-radius: 9999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.03);
+        padding: 0.15rem 0.55rem;
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--dim);
+        transition: all 0.2s ease;
+      }
+      .stage-pill.active-normal {
+        border-color: rgba(255, 214, 10, 0.5);
+        background: rgba(255, 214, 10, 0.14);
+        color: var(--yellow);
+      }
+      .stage-pill.active-warn {
+        border-color: rgba(255, 149, 0, 0.65);
+        background: rgba(255, 149, 0, 0.18);
+        color: var(--orange);
+      }
+      .stage-pill.active-critical {
+        border-color: rgba(255, 59, 48, 0.75);
+        background: rgba(255, 59, 48, 0.22);
+        color: var(--red);
+      }
+
+      .idle-title {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      .idle-sub {
+        margin: 0.35rem 0 0;
+        font-size: 0.8125rem;
+        color: var(--dim);
+        opacity: 0.75;
+      }
+
+      @keyframes cue-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
+      }
+      .cue-pulse { animation: cue-pulse 0.9s ease-in-out infinite; }
+      @keyframes zero-flash {
+        0% { background: rgba(255, 59, 48, 0.55); }
+        100% { background: rgba(16, 16, 24, 0.96); }
+      }
+      .zero-flash { animation: zero-flash 0.8s ease-out 3; }
+
+      /* ---------- Timeline Cue List ---------- */
+      .list-section {
+        margin-top: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+      }
+      .cue-list-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding-right: 2px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+        -webkit-overflow-scrolling: touch;
+      }
+      .cue-list-scroll::-webkit-scrollbar {
+        width: 4px;
+      }
+      .cue-list-scroll::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 9999px;
+      }
+      #cueList {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+      }
+      #cueList > li.sticky-next {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+
+      .cue-row {
+        position: relative;
+        overflow: hidden;
+        border-radius: 0.875rem;
+      }
+      .delete-bg {
+        position: absolute;
+        inset: 0;
+        border-radius: 0.875rem;
+        background: var(--red);
+        visibility: hidden;
+      }
+      .delete-btn {
+        position: absolute;
+        right: 0;
+        top: 0;
+        height: 100%;
+        width: 84px;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: transparent;
+        visibility: hidden;
+      }
+
+      .row-content {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 52px;
+        padding: 0.45rem 0.75rem;
+        border-radius: 0.875rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        touch-action: pan-y;
+        will-change: transform;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+      }
+      .row-content.is-next {
+        border: 1.5px solid var(--green);
+        background: linear-gradient(90deg, rgba(48, 209, 88, 0.14) 0%, rgba(22, 34, 28, 0.95) 100%);
+        box-shadow: 0 0 18px var(--green-glow);
+      }
+      .row-content.is-passed {
+        opacity: 0.48;
+        background: rgba(19, 19, 27, 0.7);
+      }
+      .row-content.is-passed:focus-within {
+        opacity: 1;
+      }
+      .row-content.deleting {
+        pointer-events: none;
+      }
+
+      .row-inner {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      .time-pill {
+        flex-shrink: 0;
+        min-width: 5.5rem;
+        border-radius: 0.5rem;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        padding: 0.3rem 0.5rem;
+        text-align: center;
+        font-size: 0.9375rem;
+        color: var(--text);
+        outline: none;
+      }
+      .time-pill:active {
+        background: var(--surface-3);
+      }
+      .time-pill.is-next {
+        border-color: rgba(48, 209, 88, 0.45);
+        background: rgba(48, 209, 88, 0.16);
+        color: var(--green);
+      }
+      .time-pill.is-blank {
+        color: var(--dim);
+      }
+
+      .row-divider {
+        width: 1px;
+        height: 20px;
+        background: rgba(255, 255, 255, 0.1);
+        flex-shrink: 0;
+      }
+
+      .label-input {
+        min-width: 0;
+        flex: 1;
+        border: none;
+        border-radius: 0.45rem;
+        background: transparent;
+        padding: 0.25rem 0.4rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: var(--text);
+        outline: none;
+      }
+      .label-input:focus {
+        background: var(--surface-2);
+      }
+      .label-input::placeholder {
+        color: var(--dim);
+        font-weight: 500;
+      }
+
+      .row-right-meta {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: center;
+        flex-shrink: 0;
+        gap: 0.15rem;
+      }
+      .row-next-tag {
+        border-radius: 0.3rem;
+        border: 1px solid rgba(48, 209, 88, 0.65);
+        background: rgba(48, 209, 88, 0.18);
+        padding: 0.08rem 0.4rem;
+        font-size: 0.625rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: var(--green);
+      }
+      .row-rem-mini {
+        font-size: 0.6875rem;
+        font-weight: 700;
+        color: var(--amber);
+      }
+      .row-check {
+        color: var(--dim);
+        font-size: 0.9375rem;
+        font-weight: 700;
+      }
+      .row-date-tag {
+        border-radius: 0.3rem;
+        background: var(--surface-3);
+        padding: 0.1rem 0.4rem;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        color: var(--dim);
+      }
+
+      /* ---------- Analog Clock Panel ---------- */
+      .analog-panel {
+        flex: 1;
+        min-height: 220px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 1.25rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 1rem;
+      }
+      .analog-panel svg {
+        width: 100%;
+        height: 100%;
+        max-width: 260px;
+        max-height: 260px;
+      }
+
+      /* ---------- Bottom Navigation Bar ---------- */
+      .bottom-nav {
+        margin-top: 0.625rem;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+        border-radius: 1rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 0.375rem;
+        flex-shrink: 0;
+      }
+      .nav-tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.2rem;
+        padding: 0.45rem 0.25rem;
+        border-radius: 0.7rem;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        color: var(--dim);
+        transition: all 0.15s ease;
+      }
+      .nav-tab svg {
+        width: 18px;
+        height: 18px;
+      }
+      .nav-tab.primary {
+        background: rgba(47, 123, 255, 0.14);
+        border: 1px solid rgba(47, 123, 255, 0.45);
+        color: #60a5fa;
+      }
+      .nav-tab[aria-pressed="true"] {
+        background: rgba(48, 209, 88, 0.16);
+        border: 1px solid rgba(48, 209, 88, 0.5);
+        color: var(--green);
+      }
+      .nav-tab:active {
+        transform: scale(0.96);
+      }
+
+      #editError {
+        margin: 0.35rem 0 0;
+        font-size: 0.8125rem;
+        color: var(--red);
+        text-align: center;
+      }
+
+      /* ---------- Settings View ---------- */
+      #settingsView {
+        margin: 0 auto;
+        width: 100%;
+        max-width: 48rem;
+        padding: 0 1rem 2.5rem;
+      }
+      .settings-header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding-top: 0.75rem;
+      }
+      #backBtn {
+        display: grid;
+        place-items: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.75rem;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        font-size: 1.1rem;
+      }
+      .settings-header h1 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 800;
+      }
+      .settings-section {
+        margin-top: 1rem;
+        border-radius: 1.25rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 1rem;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .section-title {
+        margin: 0;
+        font-size: 0.9375rem;
+        font-weight: 700;
+      }
+      #offsetText {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--dim);
+      }
+      #offsetText.nonzero {
+        color: var(--amber);
+      }
+      #settingsClock {
+        margin-top: 0.6rem;
+        text-align: center;
+        font-size: clamp(36px, 9vw, 56px);
+        color: var(--amber);
+      }
+      .offset-buttons {
+        margin-top: 0.75rem;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.5rem;
+      }
+      .offset-btn {
+        border-radius: 0.65rem;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        padding: 0.7rem 0.25rem;
+        font-size: 0.9375rem;
+      }
+      #resetOffsetBtn {
+        margin-top: 0.5rem;
+        width: 100%;
+        border-radius: 0.65rem;
+        border: 1px solid rgba(255, 176, 32, 0.35);
+        background: rgba(255, 176, 32, 0.12);
+        padding: 0.7rem;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--amber);
+      }
+      .toggle-list {
+        margin-top: 0.5rem;
+      }
+      .toggle-row {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem 0;
+        border-top: 1px solid var(--border);
+      }
+      .toggle-row:first-child {
+        border-top: none;
+      }
+      .toggle-label {
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+      .toggle-switch {
+        position: relative;
+        height: 30px;
+        width: 50px;
+        border-radius: 9999px;
+        background: var(--surface-3);
+        transition: background-color 0.2s;
+      }
+      .toggle-switch.on {
+        background: var(--green);
+      }
+      .toggle-knob {
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        height: 26px;
+        width: 26px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.2s;
+      }
+      .toggle-switch.on .toggle-knob {
+        transform: translateX(20px);
+      }
+
+      /* ---------- Time Picker Sheet ---------- */
+      .picker-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(4px);
+      }
+      .picker-sheet {
+        width: 100%;
+        max-width: 26rem;
+        max-height: 100svh;
+        overflow-y: auto;
+        border-radius: 1.5rem 1.5rem 0 0;
+        border-top: 1px solid var(--border);
+        background: #181822;
+        padding: 0.875rem 1rem 0;
+        box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+      }
+      .picker-inner { padding-bottom: 1rem; }
+      .picker-step-labels,
+      .picker-step-row,
+      .picker-display {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .picker-step-label {
+        margin: 0;
+        text-align: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--dim);
+      }
+      .picker-step-label.active { color: #60a5fa; }
+      .picker-step-row { margin-top: 0.35rem; }
+      .picker-step {
+        margin: 0 0.5rem;
+        height: 40px;
+        border-radius: 0.7rem;
+        background: var(--accent);
+        color: #fff;
+        font-size: 24px;
+        touch-action: none;
+        user-select: none;
+      }
+      .picker-display {
+        position: relative;
+        margin-top: 0.35rem;
+      }
+      .picker-seg {
+        margin: 0 0.5rem;
+        border-radius: 0.75rem;
+        padding: 0.25rem;
+        text-align: center;
+        font-size: 36px;
+        background: var(--surface-2);
+      }
+      .picker-seg.active {
+        background: rgba(47, 123, 255, 0.2);
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      .picker-seg .dim { color: var(--dim); }
+      .picker-colon {
+        position: absolute;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: var(--dim);
+      }
+      .picker-display .picker-colon:nth-child(2) { left: 33.333%; }
+      .picker-display .picker-colon:nth-child(4) { left: 66.666%; }
+      .picker-keys {
+        margin-top: 0.75rem;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.4rem;
+      }
+      .picker-key {
+        height: 48px;
+        border-radius: 0.75rem;
+        background: var(--surface-2);
+        font-size: 22px;
+      }
+      .picker-key:active { background: var(--surface-3); }
+      .picker-actions {
+        margin-top: 0.65rem;
+        display: flex;
+        gap: 0.6rem;
+      }
+      .picker-cancel, .picker-done {
+        flex: 1;
+        height: 48px;
+        border-radius: 0.75rem;
+        font-size: 1rem;
+        font-weight: 700;
+      }
+      .picker-cancel { background: var(--surface-2); color: var(--text); }
+      .picker-done { background: var(--accent); color: #fff; }
+      .picker-done:disabled { opacity: 0.35; }
+      .picker-safe {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+
+      /* ---------- Landscape & Desktop Responsive ---------- */
+      @media (orientation: landscape) and (max-height: 600px) and (min-width: 640px) and (max-width: 1023px) {
+        #mainView {
+          display: grid;
+          max-width: none;
+          grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          column-gap: 0.875rem;
+        }
+        .status-bar { grid-column: span 2; }
+        .left-col { justify-content: center; }
+        .list-section { margin-top: 0; }
+        .bottom-nav { grid-column: span 2; }
+        .picker-overlay { justify-content: flex-end; padding-right: 1rem; }
+        .picker-sheet { max-width: 23rem; }
+        .picker-step { height: 30px; font-size: 18px; }
+        .picker-seg { font-size: 26px; }
+        .picker-key { height: 34px; font-size: 18px; }
+        .picker-cancel, .picker-done { height: 36px; }
+      }
+
+      @media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+        #mainView {
+          display: grid;
+          max-width: 96rem;
+          grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          column-gap: 2rem;
+          padding: 1rem 2rem 1.5rem;
+        }
+        .status-bar { grid-column: span 2; }
+        .left-col { justify-content: center; }
+        .list-section { margin-top: 0; }
+        .bottom-nav { grid-column: span 2; max-width: 32rem; margin-left: auto; margin-right: auto; width: 100%; }
+        .picker-overlay { align-items: center; }
+        .picker-sheet { border-radius: 1.5rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="display-mode">
+      <div class="safe-top" aria-hidden="true"></div>
+
+      <main id="mainView">
+        <!-- Top Status Bar -->
+        <header class="status-bar">
+          <div class="brand-title">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span>STUDIO CUE</span>
+          </div>
+          <div class="status-controls">
+            <button type="button" id="adjPillBtn" class="num adj-pill" hidden>+0.0s ADJ</button>
+            <button type="button" id="quickSoundBtn" class="quick-icon-btn" aria-label="音の切り替え" title="音">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+            </button>
+            <button type="button" id="quickVibrateBtn" class="quick-icon-btn" aria-label="バイブの切り替え" title="バイブ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="3" width="12" height="18" rx="2"></rect>
+                <path d="M2 8v8"></path>
+                <path d="M22 8v8"></path>
+              </svg>
+            </button>
+            <button type="button" id="quickWakeBtn" class="quick-icon-btn" aria-label="画面スリープ防止の切り替え" title="画面OFFにしない">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Left / Top Display Column -->
+        <div class="left-col">
+          <div id="masterClockBox" class="master-clock-box">
+            <div id="clock" class="num">00:00:00</div>
+            <div class="master-caption">MASTER CLOCK <span id="masterOffsetCaption"></span></div>
+          </div>
+          <div id="nextCardWrap"></div>
+        </div>
+
+        <!-- Right / Bottom Cue Timeline List -->
+        <section class="list-section">
+          <div id="analogPanel" class="analog-panel" role="img" hidden></div>
+          <div id="listScroll" class="cue-list-scroll">
+            <ul id="cueList"></ul>
+          </div>
+          <p id="editError" role="alert" hidden></p>
+        </section>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav" aria-label="メイン操作">
+          <button type="button" id="addBtn" class="nav-tab primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>イベント追加</span>
+          </button>
+          <button type="button" id="analogBtn" class="nav-tab" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+            <span>アナログ時計</span>
+          </button>
+          <button type="button" id="gearBtn" class="nav-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>設定</span>
+          </button>
+        </nav>
+      </main>
+
+      <!-- Settings View -->
+      <main id="settingsView" hidden>
+        <div class="settings-header">
+          <button type="button" id="backBtn" aria-label="メイン画面に戻る">◀︎</button>
+          <h1>設定・時刻同期</h1>
+        </div>
+
+        <section class="settings-section">
+          <div class="section-head">
+            <p class="section-title">マスタークロック微調整</p>
+            <p id="offsetText" class="num"></p>
+          </div>
+          <div id="settingsClock" class="num">00:00:00</div>
+          <div class="offset-buttons">
+            <button type="button" class="num offset-btn" data-offset="-10">−1秒</button>
+            <button type="button" class="num offset-btn" data-offset="-1">−0.1秒</button>
+            <button type="button" class="num offset-btn" data-offset="1">＋0.1秒</button>
+            <button type="button" class="num offset-btn" data-offset="10">＋1秒</button>
+          </div>
+          <button type="button" id="resetOffsetBtn" hidden>補正を0に戻す</button>
+        </section>
+
+        <section class="settings-section">
+          <p class="section-title">通知・画面オプション</p>
+          <div class="toggle-list">
+            <button type="button" class="toggle-row" id="soundToggle" role="switch">
+              <span class="toggle-label">カウントダウン音（3・2・1・CUE）</span>
+              <span class="toggle-switch"><span class="toggle-knob"></span></span>
+            </button>
+            <button type="button" class="toggle-row" id="vibrateToggle" role="switch">
+              <span class="toggle-label">バイブレーション（CUE時）</span>
+              <span class="toggle-switch"><span class="toggle-knob"></span></span>
+            </button>
+            <button type="button" class="toggle-row" id="wakeToggle" role="switch">
+              <span class="toggle-label">画面OFFにしない（スリープ防止）</span>
+              <span class="toggle-switch"><span class="toggle-knob"></span></span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="pickerRoot"></div>
+
+    <script>
+      "use strict";
+
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+      function clockText(d) {
+        return d.getHours() + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+      }
+      function displayTime(timeText) {
+        return timeText.replace(/^0(\d:)/, "$1");
+      }
+      function dateKey(d) {
+        return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+      }
+      function addDaysKey(key, days) {
+        var d = new Date(key + "T00:00:00");
+        d.setDate(d.getDate() + days);
+        return dateKey(d);
+      }
+      function targetMs(cue) {
+        return new Date(cue.targetDate + "T" + cue.timeText).getTime();
+      }
+      function remainingText(totalSeconds) {
+        var s = Math.max(0, Math.floor(totalSeconds));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        if (h > 0) return h + ":" + pad2(m) + ":" + pad2(s % 60);
+        return pad2(m) + ":" + pad2(s % 60);
+      }
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* ---------- storage ---------- */
+      function loadFlag(key) {
+        try { return localStorage.getItem(key) === "1"; } catch (e) { return false; }
+      }
+      function saveFlag(key, value) {
+        try { localStorage.setItem(key, value ? "1" : "0"); } catch (e) {}
+      }
+      function loadVibrateFlag() {
+        try {
+          var value = localStorage.getItem("cue-vibrate");
+          if (value !== null) return value === "1";
+          return localStorage.getItem("cue-sound") === "1";
+        } catch (e) { return false; }
+      }
+      function loadOffsetTenths() {
+        try {
+          var value = parseInt(localStorage.getItem("cue-offset-tenths") || "0", 10);
+          return isFinite(value) ? Math.max(-36000, Math.min(36000, value)) : 0;
+        } catch (e) { return 0; }
+      }
+      function offsetText(tenths) {
+        if (tenths === 0) return "補正なし";
+        var sign = tenths > 0 ? "+" : "−";
+        return sign + (Math.abs(tenths) / 10).toFixed(1) + "s";
+      }
+
+      var CUES_KEY = "cue-items";
+      var cues = [];
+      var nextId = 1;
+
+      function saveCues() {
+        try {
+          localStorage.setItem(CUES_KEY, JSON.stringify({ cues: cues, nextId: nextId }));
+        } catch (e) {
+          showEditError("保存できませんでした。");
+        }
+      }
+      function loadCues() {
+        cues = [];
+        nextId = 1;
+        var today = dateKey(new Date());
+        for (var i = 0; i < 5; i++) {
+          cues.push({ id: nextId++, targetDate: today, timeText: "", label: "" });
+        }
+        saveCues();
+      }
+
+      /* ---------- state ---------- */
+      var view = "display";
+      var analogOn = false;
+      var offsetTenths = loadOffsetTenths();
+      var soundOn = loadFlag("cue-sound");
+      var vibrateOn = loadVibrateFlag();
+      var wakeOn = loadFlag("cue-wake");
+      var openCueId = null;
+      var dismissedKey = "";
+      var audioCtx = null;
+      var lastBeepKey = "";
+      var pickerCueId = null;
+      var prevNextId = undefined;
+      var rowStateSig = "";
+      var nextCardSig = "";
+      var clockSig = "";
+      var settingsClockSig = "";
+      var currentStageSpanMs = 300000; // Default 5m window for progress bar
+
+      var appEl = document.getElementById("app");
+      var mainViewEl = document.getElementById("mainView");
+      var settingsViewEl = document.getElementById("settingsView");
+      var clockEl = document.getElementById("clock");
+      var masterOffsetCaptionEl = document.getElementById("masterOffsetCaption");
+      var adjPillBtn = document.getElementById("adjPillBtn");
+      var nextCardWrapEl = document.getElementById("nextCardWrap");
+      var analogPanelEl = document.getElementById("analogPanel");
+      var analogBtn = document.getElementById("analogBtn");
+      var listScrollEl = document.getElementById("listScroll");
+      var cueListEl = document.getElementById("cueList");
+      var editErrorEl = document.getElementById("editError");
+      var settingsClockEl = document.getElementById("settingsClock");
+      var offsetTextEl = document.getElementById("offsetText");
+      var resetOffsetBtn = document.getElementById("resetOffsetBtn");
+
+      function showEditError(msg) {
+        editErrorEl.textContent = msg;
+        editErrorEl.hidden = !msg;
+      }
+      function clearEditError() { showEditError(""); }
+      function adjustedNowMs() { return Date.now() + offsetTenths * 100; }
+
+      function sortedCues() {
+        return cues.slice().sort(function (a, b) {
+          if (!a.timeText && !b.timeText) return a.id - b.id;
+          if (!a.timeText) return 1;
+          if (!b.timeText) return -1;
+          return targetMs(a) - targetMs(b) || a.id - b.id;
+        });
+      }
+      function findCue(id) {
+        for (var i = 0; i < cues.length; i++) {
+          if (cues[i].id === id) return cues[i];
+        }
+        return null;
+      }
+      function dateBadge(cue, todayKey) {
+        if (!cue.timeText || cue.targetDate === todayKey) return "";
+        if (cue.targetDate === addDaysKey(todayKey, 1)) return "明日";
+        var d = new Date(cue.targetDate + "T00:00:00");
+        return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+      }
+
+      /* ---------- NEXT Card ---------- */
+      function renderNextCard(ctx) {
+        var sig;
+        if (ctx.showFinal && ctx.finalCue) {
+          sig = "final|" + ctx.finalKey + "|" + ctx.finalNumber + "|" + ctx.finalCue.label;
+        } else if (ctx.nextCue) {
+          sig = "next|" + ctx.nextCue.id + "|" + ctx.nextCue.label + "|" +
+            ctx.nextCue.timeText + "|" + ctx.nextRemainingSec + "|" + Math.round(ctx.progressPct);
+        } else {
+          sig = "idle";
+        }
+        if (sig === nextCardSig) return;
+        nextCardSig = sig;
+
+        if (ctx.showFinal && ctx.finalCue) {
+          var isCue = ctx.finalNumber === 0;
+          var mainStr = isCue ? "CUE" : pad2(ctx.finalNumber);
+          var badge = dateBadge(ctx.finalCue, ctx.todayKey);
+          var card = document.createElement("button");
+          card.type = "button";
+          card.className = "next-card stage-critical" + (isCue ? " zero-flash" : "");
+          card.setAttribute("aria-label", "カウントダウン表示を閉じる");
+          card.innerHTML =
+            '<div class="next-card-top">' +
+              '<div class="next-meta">' +
+                '<div class="next-eyebrow">NEXT EVENT</div>' +
+                '<div class="next-subline">' +
+                  '<span class="num time-str">' + escapeHtml(displayTime(ctx.finalCue.timeText)) + '</span>' +
+                  '<span>・</span>' +
+                  '<span>' + escapeHtml(ctx.finalCue.label || "名称未設定") + '</span>' +
+                  (badge ? '<span class="date-badge">' + escapeHtml(badge) + '</span>' : '') +
+                '</div>' +
+              '</div>' +
+              '<span class="next-pill-badge">NEXT</span>' +
+            '</div>' +
+            '<div class="remaining-wrap">' +
+              '<span class="num remaining ' + (isCue ? 'cue-final cue-pulse' : 'red') + '">' + mainStr + '</span>' +
+              '<div class="remaining-caption">' + (isCue ? 'ACTION / ON AIR' : 'CRITICAL COUNTDOWN') + '</div>' +
+            '</div>' +
+            '<div class="progress-track"><div class="progress-fill critical" style="width:' + (isCue ? 0 : (ctx.finalNumber * 10)) + '%"></div></div>' +
+            '<div class="stage-pills">' +
+              '<span class="stage-pill">NORMAL</span>' +
+              '<span class="stage-pill">01:00 (WARN)</span>' +
+              '<span class="stage-pill active-critical">00:10 (CRITICAL)</span>' +
+            '</div>';
+          card.addEventListener("click", function () {
+            dismissedKey = ctx.finalKey;
+            nextCardSig = "";
+            tick();
+          });
+          nextCardWrapEl.innerHTML = "";
+          nextCardWrapEl.appendChild(card);
+          return;
+        }
+
+        if (ctx.nextCue) {
+          var badge = dateBadge(ctx.nextCue, ctx.todayKey);
+          var isCritical = ctx.nextRemainingSec <= 10;
+          var isWarn = !isCritical && ctx.nextRemainingSec <= 60;
+          var cardStage = isCritical ? "stage-critical" : isWarn ? "stage-warn" : "";
+          var remCls = isCritical ? "remaining red cue-pulse" : isWarn ? "remaining orange" : "remaining";
+          var fillCls = isCritical ? "progress-fill critical" : isWarn ? "progress-fill warn" : "progress-fill";
+
+          nextCardWrapEl.innerHTML =
+            '<div class="next-card ' + cardStage + '">' +
+              '<div class="next-card-top">' +
+                '<div class="next-meta">' +
+                  '<div class="next-eyebrow">NEXT EVENT</div>' +
+                  '<div class="next-subline">' +
+                    '<span class="num time-str">' + escapeHtml(displayTime(ctx.nextCue.timeText)) + '</span>' +
+                    '<span>・</span>' +
+                    '<span>' + escapeHtml(ctx.nextCue.label || "イベント名未入力") + '</span>' +
+                    (badge ? '<span class="date-badge">' + escapeHtml(badge) + '</span>' : '') +
+                  '</div>' +
+                '</div>' +
+                '<span class="next-pill-badge">NEXT</span>' +
+              '</div>' +
+              '<div class="remaining-wrap">' +
+                '<span class="num ' + remCls + '">' + remainingText(ctx.nextRemainingSec) + '</span>' +
+                '<div class="remaining-caption">REMAINING</div>' +
+              '</div>' +
+              '<div class="progress-track"><div class="' + fillCls + '" style="width:' + ctx.progressPct + '%"></div></div>' +
+              '<div class="stage-pills">' +
+                '<span class="stage-pill ' + (!isWarn && !isCritical ? 'active-normal' : '') + '">NORMAL</span>' +
+                '<span class="stage-pill ' + (isWarn ? 'active-warn' : '') + '">01:00 (WARN)</span>' +
+                '<span class="stage-pill ' + (isCritical ? 'active-critical' : '') + '">00:10 (CRITICAL)</span>' +
+              '</div>' +
+            '</div>';
+        } else {
+          nextCardWrapEl.innerHTML =
+            '<div class="next-card stage-idle">' +
+              '<p class="idle-title">STUDIO CUE TIMER</p>' +
+              '<p class="idle-sub">下のリストから時刻を設定するとカウントダウンを開始します</p>' +
+            '</div>';
+        }
+      }
+
+      /* ---------- Cue List ---------- */
+      var DELETE_WIDTH = 84;
+      var TIME_PLACEHOLDER = "00:00:00";
+      var rowEls = {};
+
+      function setOpenCue(id, open) {
+        openCueId = open ? id : openCueId === id ? null : openCueId;
+        Object.keys(rowEls).forEach(function (key) {
+          var entry = rowEls[key];
+          if (!entry || entry.isDeleting()) return;
+          if (Number(key) === openCueId) entry.snapTo(-DELETE_WIDTH);
+          else entry.snapTo(0);
+        });
+      }
+
+      function commitRow(cue, timeText, label) {
+        var today = dateKey(new Date(adjustedNowMs()));
+        if (!cue.timeText) cue.targetDate = today;
+        cue.timeText = timeText;
+        cue.label = label;
+        saveCues();
+        renderList();
+        tick();
+      }
+
+      function deleteRowById(id) {
+        cues = cues.filter(function (cue) { return cue.id !== id; });
+        if (openCueId === id) openCueId = null;
+        saveCues();
+        renderList();
+        tick();
+      }
+
+      function buildRow(cue) {
+        var li = document.createElement("li");
+        var row = document.createElement("div");
+        row.className = "cue-row";
+        row.setAttribute("data-cue-row", String(cue.id));
+
+        var bg = document.createElement("div");
+        bg.className = "delete-bg";
+        row.appendChild(bg);
+
+        var deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "delete-btn";
+        deleteBtn.textContent = "削除";
+        deleteBtn.tabIndex = -1;
+        row.appendChild(deleteBtn);
+
+        var content = document.createElement("div");
+        content.className = "row-content";
+        var inner = document.createElement("div");
+        inner.className = "row-inner";
+
+        var timeBtn = document.createElement("button");
+        timeBtn.type = "button";
+        timeBtn.className = "num time-pill";
+        inner.appendChild(timeBtn);
+
+        var divider = document.createElement("span");
+        divider.className = "row-divider";
+        inner.appendChild(divider);
+
+        var labelInput = document.createElement("input");
+        labelInput.className = "label-input";
+        labelInput.setAttribute("autocomplete", "off");
+        labelInput.setAttribute("placeholder", "イベント名入力");
+        labelInput.value = cue.label;
+        inner.appendChild(labelInput);
+
+        var rightMeta = document.createElement("div");
+        rightMeta.className = "row-right-meta";
+        inner.appendChild(rightMeta);
+
+        content.appendChild(inner);
+        row.appendChild(content);
+        li.appendChild(row);
+
+        /* Swipe to delete */
+        var offset = 0;
+        var deleting = false;
+        var drag = null;
+        var suppressClick = false;
+        var deleteHideTimer = null;
+
+        function setDeleteVisible(visible) {
+          bg.style.visibility = visible ? "visible" : "hidden";
+          deleteBtn.style.visibility = visible ? "visible" : "hidden";
+          deleteBtn.style.color = visible ? "#fff" : "transparent";
+          deleteBtn.tabIndex = visible ? 0 : -1;
+        }
+        function applyOffset(value, durationMs) {
+          offset = value;
+          content.style.transition = durationMs > 0
+            ? "transform " + durationMs + "ms cubic-bezier(0.22, 1, 0.36, 1)"
+            : "none";
+          content.style.transform = "translate3d(" + value + "px, 0, 0)";
+          if (deleteHideTimer) { clearTimeout(deleteHideTimer); deleteHideTimer = null; }
+          if (value < 0) {
+            setDeleteVisible(true);
+          } else if (durationMs > 0) {
+            deleteHideTimer = setTimeout(function () {
+              if (offset >= 0 && !deleting) setDeleteVisible(false);
+            }, durationMs + 30);
+          } else if (!deleting) {
+            setDeleteVisible(false);
+          }
+        }
+        function snapTo(value) {
+          var distance = Math.abs(value - offset);
+          applyOffset(value, Math.max(90, Math.min(200, distance / 1.6)));
+        }
+        function requestDelete() {
+          if (deleting) return;
+          deleting = true;
+          content.classList.add("deleting");
+          var width = row.offsetWidth || 320;
+          applyOffset(-width, 160);
+          setTimeout(function () { deleteRowById(cue.id); }, 165);
+        }
+
+        deleteBtn.addEventListener("click", requestDelete);
+
+        content.addEventListener("pointerdown", function (event) {
+          if (deleting) return;
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          suppressClick = false;
+          drag = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            startOffset: offset,
+            active: false
+          };
+        });
+        content.addEventListener("pointermove", function (event) {
+          if (!drag || drag.pointerId !== event.pointerId) return;
+          var dx = event.clientX - drag.startX;
+          var dy = event.clientY - drag.startY;
+          if (!drag.active) {
+            if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) { drag = null; return; }
+            if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+            drag.active = true;
+            suppressClick = true;
+            try { content.setPointerCapture(event.pointerId); } catch (e) {}
+            if (document.activeElement instanceof HTMLElement && row.contains(document.activeElement)) {
+              document.activeElement.blur();
+            }
+          }
+          event.preventDefault();
+          var width = row.offsetWidth || 320;
+          applyOffset(Math.max(-width, Math.min(0, drag.startOffset + dx)), 0);
+        });
+        function pointerEnd(event, cancelled) {
+          if (!drag || drag.pointerId !== event.pointerId) return;
+          var finished = drag;
+          drag = null;
+          if (!finished.active) {
+            if (cancelled && openCueId === cue.id) setOpenCue(cue.id, false);
+            return;
+          }
+          var width = row.offsetWidth || 320;
+          if (!cancelled && offset <= -Math.min(160, width * 0.45)) {
+            requestDelete();
+          } else if (!cancelled && offset <= -DELETE_WIDTH / 2) {
+            snapTo(-DELETE_WIDTH);
+            openCueId = cue.id;
+            Object.keys(rowEls).forEach(function (key) {
+              if (Number(key) !== cue.id && rowEls[key] && !rowEls[key].isDeleting()) {
+                rowEls[key].snapTo(0);
+              }
+            });
+          } else {
+            snapTo(0);
+            setOpenCue(cue.id, false);
+          }
+        }
+        content.addEventListener("pointerup", function (e) { pointerEnd(e, false); });
+        content.addEventListener("pointercancel", function (e) { pointerEnd(e, true); });
+        content.addEventListener("click", function (event) {
+          if (suppressClick) {
+            suppressClick = false;
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          if (openCueId === cue.id && event.detail > 0) {
+            event.preventDefault();
+            event.stopPropagation();
+            setOpenCue(cue.id, false);
+          }
+        }, true);
+
+        row.addEventListener("focusin", clearEditError);
+        row.addEventListener("focusout", function (event) {
+          if (pickerCueId === cue.id) return;
+          if (event.relatedTarget && row.contains(event.relatedTarget)) return;
+          var current = findCue(cue.id);
+          if (!current) return;
+          var label = labelInput.value.trim();
+          labelInput.value = label;
+          if (label !== current.label) {
+            commitRow(current, current.timeText, label);
+          }
+          if (!(drag && drag.active)) setOpenCue(cue.id, false);
+        });
+        labelInput.addEventListener("keydown", function (event) {
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            labelInput.blur();
+          }
+        });
+        timeBtn.addEventListener("click", function () {
+          clearEditError();
+          openPicker(cue.id);
+        });
+
+        rowEls[cue.id] = {
+          li: li,
+          row: row,
+          content: content,
+          timeBtn: timeBtn,
+          labelInput: labelInput,
+          rightMeta: rightMeta,
+          snapTo: snapTo,
+          isDeleting: function () { return deleting; }
+        };
+        return li;
+      }
+
+      function renderList() {
+        var sorted = sortedCues();
+        var scrollTop = listScrollEl.scrollTop;
+        var active = document.activeElement;
+        var focusCueId = null;
+        if (active && active.classList && active.classList.contains("label-input")) {
+          var activeRow = active.closest("[data-cue-row]");
+          if (activeRow) focusCueId = Number(activeRow.getAttribute("data-cue-row"));
+        }
+        rowEls = {};
+        cueListEl.innerHTML = "";
+        sorted.forEach(function (cue) {
+          cueListEl.appendChild(buildRow(cue));
+        });
+        rowStateSig = "";
+        applyRowStates(true);
+        listScrollEl.scrollTop = scrollTop;
+        if (focusCueId !== null && rowEls[focusCueId]) {
+          rowEls[focusCueId].labelInput.focus();
+        }
+      }
+
+      function applyRowStates(force) {
+        var adjustedMs = adjustedNowMs();
+        var todayKey = dateKey(new Date(adjustedMs));
+        var sorted = sortedCues();
+        var timed = sorted.filter(function (cue) { return cue.timeText; });
+        var nextCue = null;
+        for (var i = 0; i < timed.length; i++) {
+          if (targetMs(timed[i]) > adjustedMs) {
+            nextCue = timed[i];
+            break;
+          }
+        }
+        var nextRemSec = nextCue ? Math.ceil((targetMs(nextCue) - adjustedMs) / 1000) : 0;
+        var sig = (nextCue ? nextCue.id + ":" + nextRemSec : "-") + "|" + todayKey + "|" +
+          sorted.map(function (c) {
+            return c.id + ":" + c.timeText + ":" + c.label + ":" + (c.timeText && targetMs(c) <= adjustedMs ? "p" : "");
+          }).join(",");
+        if (!force && sig === rowStateSig) return;
+        rowStateSig = sig;
+
+        sorted.forEach(function (cue) {
+          var entry = rowEls[cue.id];
+          if (!entry) return;
+          var isNext = Boolean(nextCue) && nextCue.id === cue.id;
+          var passed = Boolean(cue.timeText) && targetMs(cue) <= adjustedMs;
+          entry.li.classList.toggle("sticky-next", isNext);
+          entry.content.classList.toggle("is-next", isNext);
+          entry.content.classList.toggle("is-passed", passed);
+          entry.timeBtn.textContent = cue.timeText ? displayTime(cue.timeText) : TIME_PLACEHOLDER;
+          entry.timeBtn.classList.toggle("is-next", isNext && Boolean(cue.timeText));
+          entry.timeBtn.classList.toggle("is-blank", !cue.timeText);
+          if (document.activeElement !== entry.labelInput) {
+            entry.labelInput.value = cue.label;
+          }
+
+          var badge = dateBadge(cue, todayKey);
+          if (isNext) {
+            entry.rightMeta.innerHTML =
+              '<span class="row-next-tag">NEXT</span>' +
+              '<span class="num row-rem-mini">あと ' + remainingText(nextRemSec) + '</span>';
+          } else if (passed) {
+            entry.rightMeta.innerHTML = '<span class="row-check" aria-label="完了">✓</span>';
+          } else if (badge) {
+            entry.rightMeta.innerHTML = '<span class="row-date-tag">' + escapeHtml(badge) + '</span>';
+          } else {
+            entry.rightMeta.innerHTML = "";
+          }
+        });
+      }
+
+      function scrollNextToTop(nextId) {
+        if (view !== "display" || analogOn || nextId === null) return;
+        var active = document.activeElement;
+        if (active instanceof HTMLInputElement && listScrollEl.contains(active)) return;
+        var entry = rowEls[nextId];
+        if (!entry) return;
+        var sorted = sortedCues();
+        var index = sorted.findIndex(function (cue) { return cue.id === nextId; });
+        if (index < 0) return;
+        listScrollEl.scrollTop = index * (entry.row.getBoundingClientRect().height + 7);
+      }
+
+      /* ---------- Time Picker Sheet ---------- */
+      var FIELD_LABELS = ["時", "分", "秒"];
+      var FIELD_MAX_TENS = [2, 5, 5];
+      var FIELD_COUNTS = [24, 60, 60];
+      var FIELD_PLACEHOLDERS = ["00", "00", "00"];
+      var pickerCleanup = null;
+
+      function openPicker(cueId) {
+        var cue = findCue(cueId);
+        if (!cue) return;
+        closePicker();
+        pickerCueId = cueId;
+
+        var now = new Date(adjustedNowMs());
+        var fields = cue.timeText
+          ? cue.timeText.split(":")
+          : [pad2(now.getHours()), pad2(now.getMinutes()), "00"];
+        var active = 0;
+        var started = false;
+
+        var root = document.getElementById("pickerRoot");
+        var overlay = document.createElement("div");
+        overlay.className = "picker-overlay";
+        var sheet = document.createElement("div");
+        sheet.className = "picker-sheet";
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        overlay.appendChild(sheet);
+        root.appendChild(overlay);
+
+        var labelsHtml = "", plusHtml = "", displayHtml = "", minusHtml = "";
+        for (var f = 0; f < 3; f++) {
+          labelsHtml += '<p class="picker-step-label" data-step-label="' + f + '">' + FIELD_LABELS[f] + '</p>';
+          plusHtml += '<button type="button" class="num picker-step" data-step="' + f + ':1">＋</button>';
+          if (f > 0) displayHtml += '<span class="num picker-colon">:</span>';
+          displayHtml += '<button type="button" class="num picker-seg" data-seg="' + f + '"></button>';
+          minusHtml += '<button type="button" class="num picker-step" data-step="' + f + ':-1">−</button>';
+        }
+        var keysHtml = "";
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (d) {
+          keysHtml += '<button type="button" class="num picker-key" data-digit="' + d + '">' + d + '</button>';
+        });
+        keysHtml +=
+          '<button type="button" class="num picker-key" data-double-zero>00</button>' +
+          '<button type="button" class="num picker-key" data-digit="0">0</button>' +
+          '<button type="button" class="num picker-key" data-backspace>⌫</button>';
+
+        sheet.innerHTML =
+          '<div class="picker-inner">' +
+            '<div class="picker-step-labels">' + labelsHtml + '</div>' +
+            '<div class="picker-step-row">' + plusHtml + '</div>' +
+            '<div class="picker-display">' + displayHtml + '</div>' +
+            '<div class="picker-step-row">' + minusHtml + '</div>' +
+            '<div class="picker-keys">' + keysHtml + '</div>' +
+            '<div class="picker-actions">' +
+              '<button type="button" class="picker-cancel" data-cancel>キャンセル</button>' +
+              '<button type="button" class="picker-done" data-done>完了</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="picker-safe"></div>';
+
+        var segEls = sheet.querySelectorAll("[data-seg]");
+        var labelEls = sheet.querySelectorAll("[data-step-label]");
+        var stepEls = sheet.querySelectorAll("[data-step]");
+        var doneBtn = sheet.querySelector("[data-done]");
+        var repeatDelayTimer = null, repeatTimer = null;
+
+        function stopRepeat() {
+          if (repeatDelayTimer) clearTimeout(repeatDelayTimer);
+          if (repeatTimer) clearInterval(repeatTimer);
+          repeatDelayTimer = null;
+          repeatTimer = null;
+        }
+        function canDone() { return (fields[0] || "").length === 2; }
+        function update() {
+          for (var i = 0; i < 3; i++) {
+            var field = fields[i] || "";
+            segEls[i].innerHTML = field === ""
+              ? '<span class="dim">' + FIELD_PLACEHOLDERS[i] + '</span>'
+              : field.length === 1
+                ? field + '<span class="dim">0</span>'
+                : field;
+            segEls[i].classList.toggle("active", active === i);
+            labelEls[i].classList.toggle("active", active === i);
+          }
+          doneBtn.disabled = !canDone();
+        }
+        function finish() {
+          var val = function (f) { return Number(f === "" ? "00" : f.length === 1 ? f + "0" : f); };
+          var picked = pad2(val(fields[0])) + ":" + pad2(val(fields[1])) + ":" + pad2(val(fields[2]));
+          var current = findCue(cueId);
+          var entry = rowEls[cueId];
+          var label = entry ? entry.labelInput.value.trim() : (current ? current.label : "");
+          closePicker();
+          if (current) commitRow(current, picked, label);
+        }
+        function advance() {
+          started = false;
+          if (active < 2) active++;
+          update();
+        }
+        function pressDigit(digit) {
+          var base = started ? (fields[active] || "") : "";
+          if (base.length === 0) {
+            if (digit > FIELD_MAX_TENS[active]) {
+              fields[active] = pad2(digit);
+              advance();
+            } else {
+              fields[active] = String(digit);
+              started = true;
+              update();
+            }
+            return;
+          }
+          if (active === 0 && base === "2" && digit > 3) return;
+          fields[active] = base + digit;
+          advance();
+        }
+        function pressDoubleZero() {
+          if (started && (fields[active] || "").length === 1) { pressDigit(0); return; }
+          fields[active] = "00";
+          advance();
+        }
+        function pressBackspace() {
+          if (started && (fields[active] || "").length === 1) {
+            fields[active] = "";
+            started = false;
+          } else if (active > 0) {
+            active--;
+            fields[active] = (fields[active] || "").slice(0, 1);
+            started = (fields[active] || "").length === 1;
+          } else {
+            fields[0] = "";
+            started = false;
+          }
+          update();
+        }
+        function stepField(col, delta) {
+          var field = fields[col] || "";
+          var cur = field.length === 2 ? Number(field) : field.length === 1 ? Number(field) * 10 : 0;
+          var count = FIELD_COUNTS[col];
+          fields[col] = pad2((((cur + delta) % count) + count) % count);
+          active = col;
+          started = false;
+          update();
+        }
+        function startRepeat(col, delta) {
+          stopRepeat();
+          stepField(col, delta);
+          repeatDelayTimer = setTimeout(function () {
+            repeatTimer = setInterval(function () { stepField(col, delta); }, 75);
+          }, 360);
+        }
+        function onKey(e) {
+          if (e.key === "Escape") closePicker();
+          else if (/^[0-9]$/.test(e.key)) pressDigit(Number(e.key));
+          else if (e.key === "Backspace") { e.preventDefault(); pressBackspace(); }
+          else if (e.key === "Enter" && canDone()) finish();
+        }
+
+        window.addEventListener("keydown", onKey);
+        overlay.addEventListener("click", closePicker);
+        sheet.addEventListener("click", function (e) { e.stopPropagation(); });
+        segEls.forEach(function (btn, idx) {
+          btn.addEventListener("click", function () { active = idx; started = false; update(); });
+        });
+        stepEls.forEach(function (btn) {
+          var parts = btn.getAttribute("data-step").split(":");
+          var col = Number(parts[0]), delta = Number(parts[1]);
+          btn.addEventListener("pointerdown", function (e) { e.preventDefault(); startRepeat(col, delta); });
+          ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { btn.addEventListener(t, stopRepeat); });
+        });
+        sheet.querySelectorAll("[data-digit]").forEach(function (btn) {
+          btn.addEventListener("click", function () { pressDigit(Number(btn.getAttribute("data-digit"))); });
+        });
+        sheet.querySelector("[data-double-zero]").addEventListener("click", pressDoubleZero);
+        sheet.querySelector("[data-backspace]").addEventListener("click", pressBackspace);
+        sheet.querySelector("[data-cancel]").addEventListener("click", closePicker);
+        doneBtn.addEventListener("click", finish);
+
+        update();
+        pickerCleanup = function () {
+          stopRepeat();
+          window.removeEventListener("keydown", onKey);
+          overlay.remove();
+        };
+      }
+      function closePicker() {
+        if (pickerCleanup) { pickerCleanup(); pickerCleanup = null; }
+        pickerCueId = null;
+      }
+
+      /* ---------- Settings & Quick Status Toggles ---------- */
+      function renderOffset() {
+        var isZero = offsetTenths === 0;
+        adjPillBtn.hidden = isZero;
+        adjPillBtn.textContent = offsetText(offsetTenths) + " ADJ";
+        masterOffsetCaptionEl.textContent = isZero ? "" : "(補正 " + offsetText(offsetTenths) + ")";
+        offsetTextEl.textContent = offsetText(offsetTenths);
+        offsetTextEl.classList.toggle("nonzero", !isZero);
+        resetOffsetBtn.hidden = isZero;
+      }
+      function adjustOffset(deltaTenths) {
+        offsetTenths = Math.max(-36000, Math.min(36000, offsetTenths + deltaTenths));
+        try { localStorage.setItem("cue-offset-tenths", String(offsetTenths)); } catch (e) {}
+        renderOffset();
+        nextCardSig = "";
+        rowStateSig = "";
+        tick();
+      }
+      document.querySelectorAll("[data-offset]").forEach(function (btn) {
+        btn.addEventListener("click", function () { adjustOffset(Number(btn.getAttribute("data-offset"))); });
+      });
+      resetOffsetBtn.addEventListener("click", function () { adjustOffset(-offsetTenths); });
+      adjPillBtn.addEventListener("click", function () { setView("settings"); });
+
+      function renderToggle(id, on) {
+        var btn = document.getElementById(id);
+        btn.setAttribute("aria-checked", String(on));
+        btn.querySelector(".toggle-switch").classList.toggle("on", on);
+      }
+      function syncQuickButtons() {
+        document.getElementById("quickSoundBtn").classList.toggle("active", soundOn);
+        document.getElementById("quickVibrateBtn").classList.toggle("active", vibrateOn);
+        document.getElementById("quickWakeBtn").classList.toggle("active", wakeOn);
+      }
+      function ensureAudio() {
+        if (!audioCtx) {
+          try { audioCtx = new AudioContext(); } catch (e) { audioCtx = null; }
+        }
+        if (audioCtx) audioCtx.resume().catch(function () {});
+      }
+      function toggleSound() {
+        soundOn = !soundOn;
+        saveFlag("cue-sound", soundOn);
+        renderToggle("soundToggle", soundOn);
+        syncQuickButtons();
+        if (soundOn) ensureAudio();
+      }
+      function toggleVibrate() {
+        vibrateOn = !vibrateOn;
+        saveFlag("cue-vibrate", vibrateOn);
+        renderToggle("vibrateToggle", vibrateOn);
+        syncQuickButtons();
+        if (vibrateOn && navigator.vibrate) navigator.vibrate(50);
+      }
+      function toggleWake() {
+        wakeOn = !wakeOn;
+        saveFlag("cue-wake", wakeOn);
+        renderToggle("wakeToggle", wakeOn);
+        syncQuickButtons();
+        updateWakeLock();
+      }
+
+      document.getElementById("soundToggle").addEventListener("click", toggleSound);
+      document.getElementById("vibrateToggle").addEventListener("click", toggleVibrate);
+      document.getElementById("wakeToggle").addEventListener("click", toggleWake);
+      document.getElementById("quickSoundBtn").addEventListener("click", toggleSound);
+      document.getElementById("quickVibrateBtn").addEventListener("click", toggleVibrate);
+      document.getElementById("quickWakeBtn").addEventListener("click", toggleWake);
+
+      document.addEventListener("pointerdown", function () {
+        if (soundOn) ensureAudio();
+      }, { once: true });
+
+      /* ---------- Wake Lock ---------- */
+      var wakeSentinel = null;
+      var wakeGeneration = 0;
+      function updateWakeLock() {
+        wakeGeneration++;
+        var gen = wakeGeneration;
+        if (wakeSentinel) { wakeSentinel.release().catch(function () {}); wakeSentinel = null; }
+        if (!wakeOn || !navigator.wakeLock) return;
+        navigator.wakeLock.request("screen").then(function (s) {
+          if (gen !== wakeGeneration || !wakeOn) s.release().catch(function () {});
+          else wakeSentinel = s;
+        }).catch(function () {});
+      }
+      document.addEventListener("visibilitychange", function () {
+        tick();
+        if (document.visibilityState === "visible" && wakeOn) updateWakeLock();
+      });
+
+      /* ---------- View Switching ---------- */
+      function setView(next) {
+        view = next;
+        var isDisplay = view === "display";
+        appEl.className = isDisplay ? "display-mode" : "settings-mode";
+        mainViewEl.hidden = !isDisplay;
+        settingsViewEl.hidden = isDisplay;
+        window.scrollTo(0, 0);
+        if (isDisplay) {
+          nextCardSig = "";
+          rowStateSig = "";
+          tick();
+          if (analogOn) {
+            updateAnalogClock();
+            cancelAnimationFrame(analogFrame);
+            analogFrame = requestAnimationFrame(analogLoop);
+          }
+        } else {
+          cancelAnimationFrame(analogFrame);
+        }
+      }
+      document.getElementById("gearBtn").addEventListener("click", function () { setView("settings"); });
+      document.getElementById("backBtn").addEventListener("click", function () { setView("display"); });
+
+      /* ---------- Analog Clock ---------- */
+      var analogHourHand = null, analogMinuteHand = null, analogSecondHand = null, analogFrame = 0;
+      function buildAnalogClock() {
+        var parts = [
+          '<svg viewBox="0 0 200 200" aria-hidden="true">',
+          '<circle cx="100" cy="100" r="96" fill="#0d0d14" stroke="#2c2c3a" stroke-width="2" />'
+        ];
+        for (var i = 0; i < 60; i++) {
+          var isHour = i % 5 === 0;
+          var angle = (i * 6 * Math.PI) / 180;
+          var inner = isHour ? 82 : 89;
+          var outer = 93;
+          parts.push(
+            '<line x1="' + (100 + inner * Math.sin(angle)).toFixed(2) +
+            '" y1="' + (100 - inner * Math.cos(angle)).toFixed(2) +
+            '" x2="' + (100 + outer * Math.sin(angle)).toFixed(2) +
+            '" y2="' + (100 - outer * Math.cos(angle)).toFixed(2) +
+            '" stroke="' + (isHour ? "#ffb020" : "#6c6c7d") +
+            '" stroke-width="' + (isHour ? 3 : 1.2) + '" stroke-linecap="round" />'
+          );
+        }
+        for (var n = 1; n <= 12; n++) {
+          var numAngle = (n * 30 * Math.PI) / 180;
+          parts.push(
+            '<text x="' + (100 + 68 * Math.sin(numAngle)).toFixed(2) +
+            '" y="' + (100 - 68 * Math.cos(numAngle)).toFixed(2) +
+            '" fill="#f5f5f7" font-size="16" font-weight="800" text-anchor="middle" dominant-baseline="central">' + n + '</text>'
+          );
+        }
+        parts.push(
+          '<g data-analog-hour><rect x="96.5" y="50" width="7" height="60" rx="3" fill="#f5f5f7" /></g>',
+          '<g data-analog-minute><rect x="97.5" y="30" width="5" height="80" rx="2.5" fill="#f5f5f7" /></g>',
+          '<g data-analog-second><line x1="100" y1="118" x2="100" y2="22" stroke="#ff3b30" stroke-width="2" stroke-linecap="round" /></g>',
+          '<circle cx="100" cy="100" r="4.5" fill="#ff3b30" />',
+          '<circle cx="100" cy="100" r="1.8" fill="#ffffff" />',
+          '</svg>'
+        );
+        analogPanelEl.innerHTML = parts.join("");
+        analogHourHand = analogPanelEl.querySelector("[data-analog-hour]");
+        analogMinuteHand = analogPanelEl.querySelector("[data-analog-minute]");
+        analogSecondHand = analogPanelEl.querySelector("[data-analog-second]");
+      }
+      function updateAnalogClock() {
+        if (!analogHourHand) return;
+        var now = new Date(adjustedNowMs());
+        var seconds = now.getSeconds();
+        var minutes = now.getMinutes() + (seconds + now.getMilliseconds() / 1000) / 60;
+        var hours = (now.getHours() % 12) + minutes / 60;
+        analogHourHand.setAttribute("transform", "rotate(" + hours * 30 + " 100 100)");
+        analogMinuteHand.setAttribute("transform", "rotate(" + minutes * 6 + " 100 100)");
+        analogSecondHand.setAttribute("transform", "rotate(" + seconds * 6 + " 100 100)");
+      }
+      function analogLoop() {
+        if (!analogOn) return;
+        updateAnalogClock();
+        analogFrame = requestAnimationFrame(analogLoop);
+      }
+      function setAnalog(on) {
+        analogOn = on;
+        analogPanelEl.hidden = !on;
+        listScrollEl.hidden = on;
+        analogBtn.setAttribute("aria-pressed", String(on));
+        if (on) {
+          if (openCueId !== null) setOpenCue(openCueId, false);
+          updateAnalogClock();
+          cancelAnimationFrame(analogFrame);
+          analogFrame = requestAnimationFrame(analogLoop);
+        } else {
+          cancelAnimationFrame(analogFrame);
+          if (prevNextId !== undefined) scrollNextToTop(prevNextId);
+        }
+      }
+      analogBtn.addEventListener("click", function () { setAnalog(!analogOn); });
+      buildAnalogClock();
+
+      /* ---------- Add Event ---------- */
+      document.getElementById("addBtn").addEventListener("click", function () {
+        clearEditError();
+        if (analogOn) setAnalog(false);
+        openCueId = null;
+        var cue = {
+          id: nextId++,
+          targetDate: dateKey(new Date(adjustedNowMs())),
+          timeText: "",
+          label: ""
+        };
+        cues.push(cue);
+        saveCues();
+        renderList();
+        tick();
+        listScrollEl.scrollTop = listScrollEl.scrollHeight;
+        openPicker(cue.id);
+      });
+
+      document.addEventListener("pointerdown", function (event) {
+        if (openCueId === null) return;
+        if (!event.target.closest || !event.target.closest('[data-cue-row="' + openCueId + '"]')) {
+          setOpenCue(openCueId, false);
+        }
+      });
+
+      /* ---------- Main Tick Loop ---------- */
+      function tick() {
+        var adjustedMs = adjustedNowMs();
+        var now = new Date(adjustedMs);
+        var todayKey = dateKey(now);
+        var text = clockText(now);
+
+        if (text !== clockSig) {
+          clockSig = text;
+          clockEl.textContent = text;
+        }
+        if (view === "settings" && text !== settingsClockSig) {
+          settingsClockSig = text;
+          settingsClockEl.textContent = text;
+        }
+
+        var sorted = sortedCues();
+        var timedCues = sorted.filter(function (cue) { return cue.timeText; });
+        var nextCue = null;
+        var prevCue = null;
+        for (var i = 0; i < timedCues.length; i++) {
+          if (targetMs(timedCues[i]) > adjustedMs) {
+            nextCue = timedCues[i];
+            if (i > 0) prevCue = timedCues[i - 1];
+            break;
+          }
+        }
+
+        var finalCue = null;
+        for (var j = 0; j < timedCues.length; j++) {
+          var remaining = targetMs(timedCues[j]) - adjustedMs;
+          if (remaining <= 10000 && remaining > -3500) {
+            finalCue = timedCues[j];
+            break;
+          }
+        }
+
+        var finalKey = finalCue ? finalCue.id + ":" + targetMs(finalCue) : "";
+        var showFinal = finalCue !== null && dismissedKey !== finalKey;
+        var finalRemaining = finalCue ? targetMs(finalCue) - adjustedMs : 0;
+        var finalNumber = finalRemaining > 0 ? Math.ceil(finalRemaining / 1000) : 0;
+        var nextRemainingMs = nextCue ? Math.max(0, targetMs(nextCue) - adjustedMs) : 0;
+        var nextRemainingSec = Math.ceil(nextRemainingMs / 1000);
+
+        // Progress bar calculation
+        var progressPct = 0;
+        if (nextCue) {
+          var totalWindow = prevCue
+            ? Math.max(10000, targetMs(nextCue) - targetMs(prevCue))
+            : Math.max(300000, nextRemainingMs);
+          progressPct = Math.max(0, Math.min(100, (nextRemainingMs / totalWindow) * 100));
+        }
+
+        renderNextCard({
+          todayKey: todayKey,
+          nextCue: nextCue,
+          nextRemainingSec: nextRemainingSec,
+          progressPct: progressPct,
+          finalCue: finalCue,
+          finalKey: finalKey,
+          showFinal: showFinal,
+          finalNumber: finalNumber
+        });
+
+        applyRowStates(false);
+
+        var nextIdNow = nextCue ? nextCue.id : null;
+        if (nextIdNow !== prevNextId) {
+          prevNextId = nextIdNow;
+          scrollNextToTop(nextIdNow);
+        }
+
+        // Audio / Vibration cues at 3, 2, 1, 0
+        if ((soundOn || vibrateOn) && showFinal && finalNumber <= 3) {
+          var beepKey = finalKey + ":" + finalNumber;
+          if (lastBeepKey !== beepKey) {
+            lastBeepKey = beepKey;
+            if (soundOn && audioCtx) {
+              var osc = audioCtx.createOscillator();
+              var gain = audioCtx.createGain();
+              osc.type = "sine";
+              osc.frequency.value = finalNumber === 0 ? 1320 : 880;
+              var t = audioCtx.currentTime;
+              var dur = finalNumber === 0 ? 0.5 : 0.14;
+              gain.gain.setValueAtTime(0.0001, t);
+              gain.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(t);
+              osc.stop(t + dur + 0.05);
+            }
+            if (vibrateOn && finalNumber === 0 && navigator.vibrate) {
+              navigator.vibrate(250);
+            }
+          }
+        }
+      }
+
+      /* ---------- Init ---------- */
+      loadCues();
+      renderOffset();
+      renderToggle("soundToggle", soundOn);
+      renderToggle("vibrateToggle", vibrateOn);
+      renderToggle("wakeToggle", wakeOn);
+      syncQuickButtons();
+      renderList();
+      tick();
+      updateWakeLock();
+      window.setInterval(tick, 50);
+    </script>
+  </body>
+</html>
