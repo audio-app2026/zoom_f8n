@@ -44,6 +44,12 @@
            off — unless the height budget (the list below must
            not be squeezed) stops it sooner, and shrinks it if
            even the starting size is too wide for the column.
+           A phone in portrait (touch, at most 600px wide) is
+           the exception: there the width always wins, even
+           when the browser chrome leaves a short viewport,
+           and the height is found by squeezing the spaces
+           around the clock, frame, and list instead (see
+           --squeeze below).
            The size is the same whatever the hour's digit count,
            so it never changes as the time ticks by. The caps
            here use svh (the stable small-viewport height), not
@@ -1175,9 +1181,13 @@
          worked out from the fitted size itself — twice it,
          for the clock and the frame — and gives up space
          first: on a medium-height screen the bigger digits
-         are absorbed by a smaller top space, and only when
-         that reaches its 16px floor does the height budget
-         in fitClockSize() hold the digits back instead. On a
+         are absorbed by a smaller top space. On a touch
+         phone the digits then keep growing to the full width
+         and the spaces around them squeeze instead (the
+         --squeeze block below); only a narrow non-touch
+         window still has its digits held back by the height
+         budget in fitClockSize() once the top space reaches
+         its 16px floor. On a
          tall enough screen the top space keeps its full
          104px and the slack stays below the list; only on a
          very short screen do the rows themselves give up a
@@ -1252,6 +1262,141 @@
         .cue-list-scroll { max-height: calc(var(--row-h) * 5 + 4px); }
         .analog-panel { height: calc(var(--row-h) * 5 + 4px); }
         .row-content { height: var(--row-h); }
+      }
+
+      /* ---------- phone portrait: clock fills the width ---------- */
+      /* In a phone browser (Safari above all) the browser chrome
+         leaves a short viewport — about 660px of svh on a
+         375×812 phone — and the height budget above then held
+         the current time well short of the screen width, with
+         large margins on both sides. On a touch phone in
+         portrait the width now always wins: fitClockSize()
+         sizes the digits from the measured widest time
+         (23:59:59) alone, and the height that growth needs is
+         found here instead of by shrinking the digits. The top
+         space gives up room first, down to 4px (the safe-area
+         inset still keeps the digits clear of the status bar);
+         whatever is still missing (--squeeze: the fixed stack
+         of 488px besides the top space and twice the digit
+         size, plus the 4px top floor and 2px of slack, less
+         the height available) is taken a share at a time from
+         the spaces between the elements — the frame's top
+         margin, the frame's own height allowance (the
+         countdown inside is scaled to the frame, so it simply
+         grows a touch less), the frame-to-list gap, the list
+         rows, the add row, and the bottom padding — so the
+         frame and all five rows stay on screen with the clock
+         at full width. The shares add up to a little more
+         than --squeeze, leaving a few pixels of slack for
+         rounding, and each space has a floor it never goes
+         below. --extra-top-h is the offset badge row (and any
+         error line) when shown, measured by fitClockSize();
+         it is absorbed the same way. Landscape, iPad, and PC
+         windows (a narrow one included: the hover/pointer
+         conditions keep it out) keep the height budget and
+         their current spacing. svh throughout, as above, so
+         the browser chrome showing or hiding never moves
+         anything. */
+      @media (max-width: 600px) and (hover: none) and
+        (pointer: coarse) {
+        :root {
+          --squeeze: max(
+            0px,
+            calc(
+              494px + 2 * var(--big-time-size) +
+                var(--extra-top-h, 0px) -
+                (100vh - env(safe-area-inset-top, 0px) -
+                  max(
+                    env(safe-area-inset-bottom, 0px),
+                    var(--bottom-padding, 0px)
+                  ))
+            )
+          );
+          --squeeze: max(
+            0px,
+            calc(
+              494px + 2 * var(--big-time-size) +
+                var(--extra-top-h, 0px) -
+                (100svh - env(safe-area-inset-top, 0px) -
+                  max(
+                    env(safe-area-inset-bottom, 0px),
+                    var(--bottom-padding, 0px)
+                  ))
+            )
+          );
+          --top-space: clamp(
+            4px,
+            calc(
+              100vh - 494px - 2 * var(--big-time-size) -
+                var(--extra-top-h, 0px) - env(safe-area-inset-top, 0px) -
+                max(
+                  env(safe-area-inset-bottom, 0px),
+                  var(--bottom-padding, 0px)
+                )
+            ),
+            104px
+          );
+          --top-space: clamp(
+            4px,
+            calc(
+              100svh - 494px - 2 * var(--big-time-size) -
+                var(--extra-top-h, 0px) - env(safe-area-inset-top, 0px) -
+                max(
+                  env(safe-area-inset-bottom, 0px),
+                  var(--bottom-padding, 0px)
+                )
+            ),
+            104px
+          );
+          /* The frame's height allowance and its extra bottom
+             space shrink with the squeeze; the list margin
+             below shrinks by the same amount as the extra
+             space, so the visible gap between the frame's
+             bottom border and the list stays 4px. */
+          --next-card-height: calc(
+            var(--big-time-size) + 82px -
+              min(14px, var(--squeeze) * 0.179)
+          );
+          --next-card-extra: calc(
+            12px - min(6px, var(--squeeze) * 0.077)
+          );
+          --row-h: clamp(
+            50px,
+            calc(
+              58px - max(0px, 604px - 100vh) * 0.25 -
+                min(6px, var(--squeeze) * 0.077)
+            ),
+            58px
+          );
+          --row-h: clamp(
+            50px,
+            calc(
+              58px - max(0px, 604px - 100svh) * 0.25 -
+                min(6px, var(--squeeze) * 0.077)
+            ),
+            58px
+          );
+        }
+        #mainView {
+          padding-top: calc(var(--top-space) * 0.3846);
+          padding-bottom: calc(
+            max(
+                env(safe-area-inset-bottom, 0px),
+                var(--bottom-padding, 0px)
+              ) + 16px - min(10px, var(--squeeze) * 0.128)
+          );
+        }
+        #clock { padding-top: calc(var(--top-space) * 0.6154); }
+        .next-card {
+          margin-top: calc(16px - min(10px, var(--squeeze) * 0.128));
+        }
+        .list-card {
+          margin-top: calc(16px - min(6px, var(--squeeze) * 0.077));
+        }
+        #addBtn {
+          padding-top: calc(16px - min(8px, var(--squeeze) * 0.102));
+          padding-bottom: calc(16px - min(8px, var(--squeeze) * 0.102));
+        }
       }
 
       /* Shorter iPhone landscape heights (SE / mini): one step
@@ -1860,14 +2005,19 @@
       // Width is not the only limit: growing the digits also
       // grows the clock and the frame, so the size is held
       // back by a height budget (bigTimeHeightBudget) that
-      // keeps the event list's five rows un-squeezed — in
-      // iPhone portrait the top space gives up room first
-      // (see --top-space) and the budget is what is left
-      // when it reaches its floor. The budget never shrinks
-      // the digits below the stylesheet size, though: a
-      // layout whose list is already squeezed at that size
-      // (iPad landscape) keeps its current digits, and only
-      // the width fit can shrink them, as before.
+      // keeps the event list's five rows un-squeezed. The
+      // budget never shrinks the digits below the stylesheet
+      // size, though: a layout whose list is already squeezed
+      // at that size (iPad landscape) keeps its current
+      // digits, and only the width fit can shrink them, as
+      // before. A phone in portrait is the exception: in a
+      // phone browser the chrome leaves a short viewport and
+      // the budget held the time well short of the screen
+      // width, so there the width fit always wins and the
+      // stylesheet squeezes the spaces around the clock,
+      // frame, and list to find the height instead (see
+      // --squeeze), keeping the frame and five rows on
+      // screen. Landscape and PC keep the budget.
       var clockFitKey = "";
       // The clock's current transform scale: below 1 only while
       // it is shrunk clear of the picker sheet in iPhone
@@ -1956,8 +2106,10 @@
           );
         }
         if (window.matchMedia("(max-width: 600px)").matches) {
-          // iPhone portrait: everything besides the top space
-          // and twice the digit size is a fixed 488px (see
+          // Narrow non-touch window (a touch phone in
+          // portrait never reaches the budget): everything
+          // besides the top space and twice the digit size
+          // is a fixed 488px (see
           // --top-space), and the top space can shrink to
           // 16px, so the digits may grow until 488 + 16 +
           // twice the size meets the height — the same cap
@@ -2011,14 +2163,25 @@
           "(min-width: 1024px) and (min-height: 601px) and " +
             "(hover: hover) and (pointer: fine)"
         ).matches;
+        // A touch phone in portrait: the width fit always
+        // wins there (see above), whatever the height. The
+        // hover/pointer conditions match the stylesheet's
+        // --squeeze block and keep a narrow PC window on the
+        // height budget, as before.
+        var phonePortrait = window.matchMedia(
+          "(max-width: 600px) and (hover: none) and " +
+            "(pointer: coarse)"
+        ).matches;
         // The size only depends on the layout, the column
         // width, the height, and whether the offset badge
-        // row is taking space — not on the exact time, and
-        // not on the hour's digit count — so it stays put
-        // while the seconds tick by.
+        // row or an error line is taking space — not on the
+        // exact time, and not on the hour's digit count — so
+        // it stays put while the seconds tick by.
         var key =
-          (desktop ? "D" : landscape ? "L" : "P") + "|" +
-          (offsetBadgeRowEl.hidden ? 0 : 1) + "|" +
+          (desktop ? "D" : landscape ? "L" : phonePortrait ? "p" : "P") +
+          "|" +
+          (offsetBadgeRowEl.hidden ? 0 : 1) +
+          (editErrorEl.hidden ? 0 : 1) + "|" +
           window.innerWidth + "x" + window.innerHeight + "|" +
           clockEl.clientWidth;
         if (key === clockFitKey) return;
@@ -2029,6 +2192,19 @@
         clockFitKey = key;
         var root = document.documentElement;
         root.style.removeProperty("--big-time-size");
+        // The height the offset badge row and any error line
+        // take above/below the stack, for the stylesheet's
+        // --squeeze on a phone in portrait: that height is
+        // absorbed by the same squeezed spaces, so showing
+        // the badge never pushes the list off screen or
+        // shrinks the clock.
+        var extraTopH =
+          (offsetBadgeRowEl.hidden ? 0 : offsetBadgeRowEl.offsetHeight) +
+          (editErrorEl.hidden
+            ? 0
+            : editErrorEl.offsetHeight +
+              (parseFloat(getComputedStyle(editErrorEl).marginTop) || 0));
+        root.style.setProperty("--extra-top-h", extraTopH + "px");
         var shownText = clockEl.textContent;
         // Swapping the text and measuring synchronously, then
         // putting the shown time back before anything paints,
@@ -2050,12 +2226,19 @@
         // Grow (or shrink) from the stylesheet size until
         // the widest time fills the column, held back by
         // the height budget — but never below the stylesheet
-        // size on height grounds alone.
+        // size on height grounds alone. On a phone in
+        // portrait there is no height holdback: the width
+        // fit is the size, and --squeeze finds the height.
         var widthFit = Math.floor((baseSize * available) / textWidth);
-        var budget = bigTimeHeightBudget(baseSize, landscape, desktop);
-        var fitted = Math.floor(
-          Math.min(widthFit, Math.max(baseSize, budget))
-        );
+        var fitted;
+        if (phonePortrait) {
+          fitted = widthFit;
+        } else {
+          var budget = bigTimeHeightBudget(baseSize, landscape, desktop);
+          fitted = Math.floor(
+            Math.min(widthFit, Math.max(baseSize, budget))
+          );
+        }
         if (fitted > 0) {
           root.style.setProperty("--big-time-size", fitted + "px");
         }
