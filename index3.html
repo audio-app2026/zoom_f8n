@@ -88,9 +88,11 @@
          iPhone in landscape is 667–956px wide, so requiring
          640–1023px keeps portrait-with-keyboard in the portrait
          layout, and likewise keeps iPad landscape (1024px and
-         up) in its stacked layout when its keyboard shrinks the
-         height into this band. The JavaScript matchMedia tests
-         for this layout carry the same width range. */
+         up) out of this iPhone layout when its keyboard
+         shrinks the height into this band — iPad landscape has
+         its own two-column layout below. The JavaScript
+         matchMedia tests for this layout carry the same width
+         range. */
       @media (orientation: landscape) and (max-height: 600px) and
         (min-width: 640px) and (max-width: 1023px) {
         :root {
@@ -1283,7 +1285,11 @@
          with square bottom corners. The safe-area padding inside
          the sheet still keeps キャンセル／完了 clear of the home
          indicator. iPhone portrait already sits flush this way,
-         and iPhone landscape keeps its right-edge placement. */
+         and iPhone landscape keeps its right-edge placement.
+         The one exception is the iPad-landscape two-column
+         layout below, where the picker sits over the event
+         list instead, like on desktop; the preset sheet stays
+         flush with the bottom there too. */
       @media (min-width: 640px) and (min-height: 601px) and
         (hover: none) and (pointer: coarse) {
         .picker-overlay { align-items: flex-end; }
@@ -1744,7 +1750,9 @@
          clock and countdown frame large on the left, the event
          list as a full-height column on the right showing as
          many rows as fit. The hover/pointer conditions keep
-         iPad (touch-first) on its current stacked layout. A
+         iPad (touch-first) out of this PC layout: iPad
+         landscape gets its own two-column block below, and
+         iPad portrait keeps the stacked layout. A
          short window keeps the stacked layout too (the
          two-column rules above are width-capped to real iPhone
          landscape, so a keyboard-shrunk iPad or a short PC
@@ -1863,7 +1871,9 @@
            exactly the list card). The backdrop dims less, so
            the current time and countdown frame on the left stay
            visible and readable while entering a time. Phones
-           and iPad keep their current placement. */
+           and iPad portrait keep their current placement;
+           iPad landscape follows this placement in its own
+           block below. */
         .picker-overlay {
           align-items: flex-end;
           padding: 0;
@@ -1885,6 +1895,163 @@
         .preset-sheet {
           max-width: 28rem;
           max-height: min(660px, calc(100% - 4rem));
+          border-radius: 1.5rem;
+          box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+        }
+      }
+
+      /* ---------- iPad landscape: two columns ---------- */
+      /* An iPad in landscape (touch-first, at least 1024px
+         wide — every iPad model at Safari's 100% text size)
+         gets the two-column layout too: the current time and
+         the countdown frame large on the left, the event list
+         as a full-height column on the right. It used to keep
+         the stacked layout at Safari's 100% text size,
+         because the desktop block above requires a mouse.
+         iPad portrait keeps the stacked layout, and
+         iPhone and PC are untouched (the hover/pointer
+         conditions keep a mouse-driven window on the desktop
+         layout above).
+
+         There is deliberately no minimum-height condition:
+         opening the keyboard for an event name must not drop
+         the layout back to stacked mid-edit, however much
+         height the keyboard takes. The aspect-ratio floor is
+         what keeps a keyboard-shrunk iPad portrait out — a
+         real iPad in landscape is at least 4:3 (1024×768,
+         and taller browser chrome only raises the ratio),
+         while an iPad Pro in portrait is 1024px wide and
+         would need its height shrunk below about 790px
+         before it could pass as landscape here.
+
+         The event column is a fixed 420px: just wide enough
+         that the event-name placeholder 「イベント名入力」
+         shows in full, and no wider, so every remaining pixel
+         of width goes to the clock and the countdown. The
+         row chrome is tightened to pay for that narrowness
+         (the NEXT slot, the time pill, and the gaps keep a
+         small margin around their contents and no more), so
+         with the drawn scrollbar taking its 14px the name
+         input still gets 420 − 14 (scrollbar) − 24 (row
+         padding) − 56 (NEXT slot) − 8 − 8 (gaps) − 128 (time
+         pill) − 16 (input padding) = 166px of text width —
+         the seven full-width placeholder characters at 22px
+         need 154px, so they fit with 12px to spare. The
+         outer padding and the column gap are likewise kept
+         small (1rem / 1.25rem, against the desktop layout's
+         2.5rem), and fitClockSize() then grows the digits
+         until the widest time (23:59:59) fills the left
+         column, the height budget permitting — on an iPad
+         the width is what limits them, so the current time
+         and, scaled from it in alignRemaining(), the
+         countdown are as large as the screen allows. */
+      @media (orientation: landscape) and (min-width: 1024px) and
+        (min-aspect-ratio: 13/10) and (hover: none) and
+        (pointer: coarse) {
+        :root {
+          /* Starting size for the left column;
+             fitClockSize() grows it until the widest
+             two-digit-hour time fills the column (the height
+             budget permitting), or shrinks it if that time
+             would not fit. */
+          --big-time-size: clamp(88px, min(15.5vw, 26svh), 260px);
+          /* Taller NEXT header than in the stacked layout,
+             like desktop, so the frame grows by the same
+             amount. */
+          --next-card-height: calc(var(--big-time-size) + 108px);
+        }
+        #mainView {
+          display: grid;
+          max-width: none;
+          grid-template-columns: minmax(0, 1fr) 420px;
+          grid-template-rows: minmax(0, 1fr) auto;
+          column-gap: 1.25rem;
+          padding-top: 1rem;
+          padding-left: calc(1rem + env(safe-area-inset-left, 0px));
+          padding-right: calc(1rem + env(safe-area-inset-right, 0px));
+          padding-bottom: calc(
+            max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 1rem
+          );
+        }
+        .left-col {
+          min-height: 0;
+          justify-content: center;
+        }
+        .offset-badge-row {
+          justify-content: center;
+          padding-top: 0;
+          padding-bottom: 0.75rem;
+        }
+        #clock { padding-top: 0; }
+        .next-card {
+          margin-top: 1.5rem;
+          border-radius: 2rem;
+        }
+        /* The header row keeps the final-countdown position
+           here too (the shared card padding), so no override
+           for it; the digits' margin is this layout's value
+           for keeping their previous position below the
+           taller header row, as on desktop. */
+        .remaining { margin-top: 25.5px; }
+        /* Idle title centred on the frame here too, with this
+           layout's equal padding. */
+        .next-card.normal.idle { padding: 1.5rem 1.75rem; }
+        .next-header { column-gap: 0.75rem; }
+        .next-badge {
+          border-radius: 0.5rem;
+          padding: 0.25rem 0.625rem;
+          font-size: 1.125rem;
+        }
+        .next-time, .next-label { font-size: 2rem; }
+        .date-badge { font-size: 1.125rem; }
+        .next-idle-title { font-size: 40px; }
+        .next-idle-sub { font-size: 17px; }
+
+        /* The list card fills the right column; the scroll
+           area takes whatever height is left above the add
+           row, so more than five events show at once, as on
+           desktop. The analog clock likewise takes the whole
+           column height when it swaps in. */
+        .list-card { margin-top: 0; min-height: 0; }
+        .list-scroll-wrap { flex: 1; min-height: 0; }
+        .cue-list-scroll {
+          flex: 1;
+          min-height: 0;
+          max-height: none;
+        }
+        .analog-panel {
+          height: auto;
+          flex: 1;
+          min-height: 0;
+          padding: 1.5rem;
+        }
+        /* Row chrome tightened so the fixed 420px column
+           still shows the whole 「イベント名入力」
+           placeholder (see the width worked out above): the
+           NEXT slot and the time pill keep a small margin
+           around the badge and "23:59:59" at 24px, and the
+           name input keeps its 22px size. */
+        .row-content { padding: 0 0.75rem; }
+        .row-inner { gap: 0.5rem; }
+        .next-slot { width: 3.5rem; }
+        .time-pill { width: 8rem; }
+        #editError { grid-column: span 2; }
+
+        /* Time entry in this layout: the picker sheet sits
+           over the event list, towards its bottom, like on
+           desktop (positionPicker() sets the overlay's
+           padding from the list card's measured position, so
+           the flex box is exactly the list card), and the
+           current time and countdown frame on the left stay
+           fully visible while entering a time. The preset
+           sheet keeps its iPad placement, flush with the
+           bottom of the screen. */
+        .picker-overlay {
+          align-items: flex-end;
+          padding: 0;
+          background: rgba(0, 0, 0, 0.35);
+        }
+        .picker-sheet {
           border-radius: 1.5rem;
           box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
         }
@@ -2373,9 +2540,9 @@
       // keeps the event list's five rows un-squeezed. The
       // budget never shrinks the digits below the stylesheet
       // size, though: a layout whose list is already squeezed
-      // at that size (iPad landscape) keeps its current
-      // digits, and only the width fit can shrink them, as
-      // before. A phone in portrait is the exception: in a
+      // at that size (a stacked iPad, a short window) keeps
+      // its current digits, and only the width fit can shrink
+      // them, as before. A phone in portrait is the exception: in a
       // phone browser the chrome leaves a short viewport and
       // the budget held the time well short of the screen
       // width, so there the width fit always wins and the
@@ -2438,7 +2605,12 @@
       // height follows it), so every extra pixel of digit
       // size costs two pixels of height. Measured at the
       // stylesheet size, with the fitted size removed.
-      function bigTimeHeightBudget(baseSize, landscape, desktop) {
+      function bigTimeHeightBudget(
+        baseSize,
+        landscape,
+        desktop,
+        ipadLandscape
+      ) {
         var appHeight = appEl.getBoundingClientRect().height;
         if (!(appHeight > 0)) return baseSize;
         var mainStyle = getComputedStyle(mainViewEl);
@@ -2452,9 +2624,11 @@
           ? 0
           : editErrorEl.offsetHeight +
             (parseFloat(getComputedStyle(editErrorEl).marginTop) || 0);
-        if (desktop) {
-          // Left column centred beside the list: offset row +
-          // clock + 24px frame margin + frame (size + 108px).
+        if (desktop || ipadLandscape) {
+          // Left column centred beside the list (desktop and
+          // iPad landscape share the frame proportions):
+          // offset row + clock + 24px frame margin + frame
+          // (size + 108px).
           return (
             (appHeight - safeTop - padTop - padBottom - errorH -
               offsetRowH - 132) / 2
@@ -2486,7 +2660,7 @@
               Math.max(0, padBottom - 16) - offsetRowH - errorH) / 2
           );
         }
-        // Stacked layout (iPad, narrow window): the clock,
+        // Stacked layout (iPad portrait, narrow window): the clock,
         // frame, and a five-row list (or the analog panel,
         // which takes the same height) must all fit. The
         // frame's net height is its 16px top margin plus
@@ -2528,6 +2702,23 @@
           "(min-width: 1024px) and (min-height: 601px) and " +
             "(hover: hover) and (pointer: fine)"
         ).matches;
+        // iPad landscape: the two-column layout in the
+        // stylesheet, with the same conditions — including
+        // the aspect-ratio floor and no minimum height, so
+        // the keyboard opening for an event name neither
+        // drops the layout to stacked nor refits the digits
+        // smaller (the app height is the stable svh, which
+        // the keyboard does not change, and the column width
+        // is unchanged, so the fitted size comes out the
+        // same). The digits grow until the widest time fills
+        // the left column beside the fixed-width event list,
+        // held back only by the height budget, which on an
+        // iPad is not what limits them.
+        var ipadLandscape = window.matchMedia(
+          "(orientation: landscape) and (min-width: 1024px) and " +
+            "(min-aspect-ratio: 13/10) and (hover: none) and " +
+            "(pointer: coarse)"
+        ).matches;
         // A touch phone in portrait: the width fit always
         // wins there (see above), whatever the height. The
         // hover/pointer conditions match the stylesheet's
@@ -2543,7 +2734,15 @@
         // exact time, and not on the hour's digit count — so
         // it stays put while the seconds tick by.
         var key =
-          (desktop ? "D" : landscape ? "L" : phonePortrait ? "p" : "P") +
+          (desktop
+            ? "D"
+            : ipadLandscape
+              ? "T"
+              : landscape
+                ? "L"
+                : phonePortrait
+                  ? "p"
+                  : "P") +
           "|" +
           (offsetBadgeRowEl.hidden ? 0 : 1) +
           (editErrorEl.hidden ? 0 : 1) + "|" +
@@ -2599,7 +2798,12 @@
         if (phonePortrait) {
           fitted = widthFit;
         } else {
-          var budget = bigTimeHeightBudget(baseSize, landscape, desktop);
+          var budget = bigTimeHeightBudget(
+            baseSize,
+            landscape,
+            desktop,
+            ipadLandscape
+          );
           fitted = Math.floor(
             Math.min(widthFit, Math.max(baseSize, budget))
           );
@@ -3665,8 +3869,9 @@
 
       // Blank space after the last row, only when the list scrolls
       // (more rows than fit on screen — five on phones, more in
-      // the taller desktop column) and fewer rows follow NEXT
-      // than would fill the space below it: just enough that
+      // the taller desktop / iPad-landscape column) and fewer
+      // rows follow NEXT than would fill the space below it:
+      // just enough that
       // NEXT can still scroll all the way to the top of the list
       // instead of stopping partway down.
       function updateSpacer(sorted) {
@@ -3937,8 +4142,9 @@
       var FIELD_COUNTS = [24, 60, 60];
       var FIELD_PLACEHOLDERS = TIME_PLACEHOLDER.split(":");
       // While the picker is open, this re-aligns it (desktop
-      // layout) over the event list when the layout moves, e.g.
-      // on resize. Null when no picker is open.
+      // and iPad-landscape layouts) over the event list when
+      // the layout moves, e.g. on resize. Null when no picker
+      // is open.
       var repositionPicker = null;
       // How far the background clock is currently slid up to
       // clear the picker sheet (0 when it is in its usual place,
@@ -4263,13 +4469,14 @@
             );
           }
         }
-        // Desktop layout (Mac browser only): the sheet sits
-        // right over the event list, towards its bottom —
-        // centred horizontally over the list card, its bottom
-        // edge aligned with the list card's bottom edge, so
-        // the current time and countdown frame on the left
-        // stay fully visible. The overlay's padding is set
-        // from the list card's measured position, making the
+        // Two-column layouts with the list on the right
+        // (desktop, and iPad landscape): the sheet sits right
+        // over the event list, towards its bottom — centred
+        // horizontally over the list card, its bottom edge
+        // aligned with the list card's bottom edge, so the
+        // current time and countdown frame on the left stay
+        // fully visible. The overlay's padding is set from
+        // the list card's measured position, making the
         // overlay's content box exactly the list card; the
         // stylesheet's flex-end alignment then puts the sheet
         // at the bottom of that box, and its width is capped
@@ -4277,11 +4484,17 @@
         // Other layouts keep the stylesheet placement (inline
         // styles cleared).
         function positionPicker() {
-          var desktop = window.matchMedia(
-            "(min-width: 1024px) and (min-height: 601px) and " +
-              "(hover: hover) and (pointer: fine)"
-          ).matches;
-          if (!desktop || !listCardEl) {
+          var overList =
+            window.matchMedia(
+              "(min-width: 1024px) and (min-height: 601px) and " +
+                "(hover: hover) and (pointer: fine)"
+            ).matches ||
+            window.matchMedia(
+              "(orientation: landscape) and (min-width: 1024px) and " +
+                "(min-aspect-ratio: 13/10) and (hover: none) and " +
+                "(pointer: coarse)"
+            ).matches;
+          if (!overList || !listCardEl) {
             overlay.style.paddingTop = "";
             overlay.style.paddingRight = "";
             overlay.style.paddingBottom = "";
@@ -4303,8 +4516,9 @@
         // time slides up just enough that its digits clear the
         // sheet's top edge, so the tenkey never hides it. When
         // the clock already clears the sheet — or does not
-        // overlap it horizontally at all, as on desktop where
-        // the sheet sits over the event list beside the clock
+        // overlap it horizontally at all, as on desktop and
+        // iPad landscape, where the sheet sits over the event
+        // list beside the clock
         // — it does not move at all. The slide
         // is capped at the safe-area top, so on a short screen
         // the clock rises as far as it can without sliding
@@ -4420,8 +4634,9 @@
           var naturalTop = rect.top + pickerClockShift;
           var naturalBottom = rect.bottom + pickerClockShift;
           var sheetRect = sheet.getBoundingClientRect();
-          // No horizontal overlap (desktop: the sheet is over
-          // the event list, beside the clock) means the sheet
+          // No horizontal overlap (desktop / iPad landscape:
+          // the sheet is over the event list, beside the
+          // clock) means the sheet
           // can never hide the digits, however high it sits —
           // no slide, and any slide from before a resize is
           // undone.
@@ -5371,7 +5586,7 @@
           alignRemaining();
           fitFinalText();
           // The number of rows that fit may have changed (e.g.
-          // crossing into or out of the desktop layout), so the
+          // crossing into or out of a two-column layout), so the
           // end-of-list spacer is sized again before NEXT is
           // scrolled back to the top.
           updateSpacer(sortedCues());
@@ -5488,7 +5703,8 @@
           alignRemaining();
           fitFinalText();
           // Keep an open tenkey aligned over the event list
-          // (desktop) if the layout has shifted.
+          // (desktop / iPad landscape) if the layout has
+          // shifted.
           if (repositionPicker) repositionPicker();
         }
         applyRowStates(false);
