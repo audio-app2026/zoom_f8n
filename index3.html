@@ -3922,11 +3922,13 @@
       // first digit that cannot be a tens digit (時 3–9, 分・秒
       // 6–9) completes that field at once, so 9:30:00 is typed
       // 9・30・00. Tapping a display segment selects that field;
-      // 完了 with 分・秒 still empty fills them with 00. Every
-      // item opens with the current time's 時・分 already
-      // entered, 秒 as 00, and 時 selected — except the event
-      // being counted down to (NEXT), which opens with that
-      // event's own 時・分 instead, 秒 still 00.
+      // 完了 with 分・秒 still empty fills them with 00. An item
+      // whose time is already entered opens with that event's
+      // own 時・分 already entered, 秒 as 00, and 時 selected —
+      // whether or not it is the event being counted down to
+      // (NEXT). A blank item (no time entered yet) opens with
+      // the current time's 時・分 instead, 秒 still 00 and 時
+      // still selected.
       // Nothing is saved until 完了, so cancelling (キャンセル,
       // tapping outside, or Escape) leaves an already-entered
       // time exactly as it was.
@@ -3969,25 +3971,20 @@
         pickerClockShrinkKey = "";
         void clockEl.offsetHeight;
         clockEl.style.transition = "";
-        // The current time (correction included, as shown on the
-        // clock) with 時・分 already entered, 秒 as 00, and 時
-        // selected. The exception is the event being counted
-        // down to (NEXT — the first timed item still ahead of
-        // now, as in applyRowStates): tapping its time opens
-        // with that event's own 時・分 already entered instead,
-        // 秒 still 00 and 時 still selected.
-        var nowMs = adjustedNowMs();
-        var now = new Date(nowMs);
-        var fields = [pad2(now.getHours()), pad2(now.getMinutes()), "00"];
-        var sorted = sortedCues();
-        for (var i = 0; i < sorted.length; i++) {
-          if (sorted[i].timeText && targetMs(sorted[i]) > nowMs) {
-            if (sorted[i].id === cueId) {
-              var parts = cue.timeText.split(":");
-              fields = [parts[0], parts[1], "00"];
-            }
-            break;
-          }
+        // An item whose time is already entered opens with that
+        // event's own 時・分 already entered, 秒 as 00, and 時
+        // selected — whether or not it is the event being
+        // counted down to (NEXT). A blank item (no time entered
+        // yet) opens with the current time (correction included,
+        // as shown on the clock): its 時・分 already entered,
+        // 秒 as 00, and 時 selected.
+        var fields;
+        if (cue.timeText) {
+          var parts = cue.timeText.split(":");
+          fields = [parts[0], parts[1], "00"];
+        } else {
+          var now = new Date(adjustedNowMs());
+          fields = [pad2(now.getHours()), pad2(now.getMinutes()), "00"];
         }
         var active = 0;
         // Whether the active field already holds a digit typed
