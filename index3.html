@@ -4129,8 +4129,9 @@
       // 9・30・00. Tapping a display segment selects that field;
       // 完了 with 分・秒 still empty fills them with 00. An item
       // whose time is already entered opens with that event's
-      // own 時・分 already entered, 秒 as 00, and 時 selected —
-      // whether or not it is the event being counted down to
+      // own 時・分・秒 already entered (the 秒 carries over as
+      // entered, not reset to 00), and 時 selected — whether or
+      // not it is the event being counted down to
       // (NEXT). A blank item (no time entered yet) opens with
       // the current time's 時・分 instead, 秒 still 00 and 時
       // still selected.
@@ -4178,16 +4179,17 @@
         void clockEl.offsetHeight;
         clockEl.style.transition = "";
         // An item whose time is already entered opens with that
-        // event's own 時・分 already entered, 秒 as 00, and 時
-        // selected — whether or not it is the event being
-        // counted down to (NEXT). A blank item (no time entered
-        // yet) opens with the current time (correction included,
-        // as shown on the clock): its 時・分 already entered,
-        // 秒 as 00, and 時 selected.
+        // event's own 時・分・秒 already entered (the 秒 carries
+        // over as entered, not reset to 00), and 時 selected —
+        // whether or not it is the event being counted down to
+        // (NEXT). A blank item (no time entered yet) opens with
+        // the current time (correction included, as shown on the
+        // clock): its 時・分 already entered, 秒 as 00, and 時
+        // selected.
         var fields;
         if (cue.timeText) {
           var parts = cue.timeText.split(":");
-          fields = [parts[0], parts[1], "00"];
+          fields = [parts[0], parts[1], parts[2] || "00"];
         } else {
           var now = new Date(adjustedNowMs());
           fields = [pad2(now.getHours()), pad2(now.getMinutes()), "00"];
